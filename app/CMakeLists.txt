@@ -254,6 +254,9 @@ set(RENUT_SOURCES
     src/cpu/blur_microbench.cpp
     # kanelynch-nx (2026-12-04): Katamari's movie hook (src/cpu/katamari_wmv_ffmpeg.cpp, at Katamari's addresses) taken
     # out; Kane & Lynch's Movies\*.wmv player gets its own (docs/kanelynch-notes.md, "Movies").
+    # transformers-nx (2026-12-09): this game's player is the same XMedia WMV9 wrapper: Kane & Lynch's hook at this
+    # game's addresses (docs/transformers-notes.md, "Movies").
+    src/cpu/transformers_wmv_ffmpeg.cpp
     # katamari-nx: the native copies of hot game functions (banjo_hot_guest.cpp and its shards), from this game's PC
     # profile (docs/katamari-notes.md, "Hot functions"): src/cpu/hot/localized.txt and hand.txt.
     src/cpu/banjo_hot_guest.cpp

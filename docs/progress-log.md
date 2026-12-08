@@ -23,3 +23,12 @@ One line per step, newest last. Times are local (the PC's clock).
   guard retired clean, verify 0 of 491,167 draws; relaxed floats within one ulp; denormal float copies 7.5 M (flush
   off); 84 indirect promotions written. Step 2: cc_entry none, cc_exit 6 reads all `twi 31,r0,22` (value-independent).
   Hook argument registers: all 316 read theirs (non-LTCG).
+- 2026-12-09 03:xx: step 3, the Switch build: renut_switch_shader_cache.py and switch_shaders.ps1 (the deko3d GLSL
+  package of the 238 shaders), defaults toml written (renut_post_process_precision "High", SMAA after
+  0E67753852849788, off by default), NRO 1.0.0 by Iqbalriz.
+- 2026-12-09 04:xx: step 4, Ryujinx: 148 "Creating shader failed" until the package was made and the tree
+  reconfigured; then the bloom pyramid in the top-left, from precision "Game" (also on the PC; base handoff 1);
+  emu_switch3 reaches gameplay with the right picture, 0 errors, verify clean after start-up.
+- 2026-12-09 05:xx: step 8, movies: the game's XMedia WMV9 wrapper is Kane & Lynch's (filler sub_825C5008);
+  transformers_wmv_ffmpeg.cpp at this game's addresses. PC wmv2 (mode 2): 120 pictures compared, 0 samples
+  different; wmv1 (mode 1): 692 frames by FFmpeg, 0 failed. No Opus: every sound is XMA, no PCM ships.

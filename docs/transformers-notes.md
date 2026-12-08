@@ -222,3 +222,47 @@ now has 84 sites (step 6 applies them with a code generation).
   lines.
 - **Audio:** FL FR C in every window, RL / RR in some, LFE 0: the game mixes 5.0.
 - **Emulator fps** are not measured or compared (the console decides).
+
+## Movies (porting prompt step 8, 2026-12-09)
+
+**The files.** FMV\ENG and FMV\USA hold 118 movies a language, 2.5 GB in all: ASF with WMV3 video (1280x720 at
+29.97 fps) and WMA Pro audio (ffprobe of FMV\ENG\Activision_Logo.wmv).
+
+**The player.** The game links the same XMedia WMV9 wrapper as Kane & Lynch and Culdcept, with the same layout. Its
+interface filler is sub_825C5008, found from the WMV FourCC functions. It stores the entry points of the codec
+interface C:
+
+| C+ | entry | Kane & Lynch's |
+|----|-------|----------------|
+| 4 | destroy sub_825C4978 | sub_827FC118 |
+| 8 | decode sub_825C4A28 | sub_827FC1C8 |
+| 12 | get output sub_825C4A88 | sub_827FC228 |
+| 16 | flush sub_825C4920 | sub_827FC0C0 |
+| 40 | GetData sub_825C4660 | sub_827FBE00 |
+
+The status-to-HRESULT helper is sub_825C4588 (a table over statuses 0-11). Read in app/generated: decode loads
+V = C+32 and the decoder at V+68 and writes V+108 times the count; get output checks V+108 against the size (0x80500006
+when it is small), refuses an odd height (V+36), and writes the pts from V+72. That is Kane & Lynch's layout, field for
+field.
+
+**The hook.** app/src/cpu/transformers_wmv_ffmpeg.cpp is kanelynch-nx's kanelynch_wmv_ffmpeg.cpp (itself culdcept-nx's;
+GPL-3.0, credited in the file) with these addresses and transformers_ key names: transformers_wmv_ffmpeg (0 the game's
+decoder, 1 FFmpeg on the host, the default, 2 both compared), transformers_movie_nvdec, transformers_movie_decode_priority,
+transformers_movie_max_clock, transformers_movie_vic_copy, transformers_movie_verify(_dump). The hooks bind to the
+generated functions by symbol (REX_HOOK_RAW), so no codegen was needed.
+
+**Opus.** Not used in this port. Every sound file is XMA (audio\: 1,387 .xma, 197 MB), and the movies' audio is WMA Pro
+in the ASF files. Kane & Lynch's Opus media replaced 16-bit PCM, which this game does not ship. TRANS.DAT (1.98 GB) is
+an archive with no RIFF headers in it.
+
+**Checked on the PC (2026-12-09).** wmv2 (transformers_wmv_ffmpeg 2, out/pc_runs/wmv2): the three start-up movies,
+1280x720 with sequence header 4F F1 08 01; 120 pictures compared (40 a movie, I and P), every one with 0 samples
+different in Y, U and V. GetData always came with offset 0, so mode 2's copy is the whole frame. wmv1 (the default,
+mode 1, out/pc_runs/wmv1): 311 and 381 frames decoded by FFmpeg, 0 failed, 0 damaged, 1.8-1.9 ms a frame to decode and
+0.11 ms to copy; the captures show the movies playing. No toml key is needed: the defaults are in the source, as in
+Kane & Lynch.
+
+**Checked in Ryujinx (emu_wmv1, 2026-12-09).** The Switch NRO links nxvideo (devkitPro's switch-ffmpeg has nvtegra).
+Three movies played by FFmpeg (WMV3: 311, 224 skipped by the test keys, 125 frames), 0 failed, 0 damaged, 0 errors;
+11.3 ms a frame to decode in the emulator. The H.265 path (NVDEC through nxvideo) waits for the installer's movies
+(step 10).
