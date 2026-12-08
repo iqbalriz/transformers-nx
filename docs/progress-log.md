@@ -9,3 +9,7 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-09 00:4x: codegen clean on the first run with the title update (0.0.0.1 -> 0.0.1.1); pointer_fixpoint 58
   functions, gap_sweep 33; setjmp 0x82667210 / longjmp 0x826670F0 by shape; built_ptr_scan 0 candidates;
   switch_check: 0 tables without code, 2 odd shapes (tail calls through tables); post_codegen.py in full (exit 0).
+- 2026-12-09 00:5x: first PC build (Renut compiled, its hooks off; host pieces from kanelynch-nx's build of the same
+  SDK); `boot1` plays the intro movie; `menu1` reaches **gameplay** (emulated GPU) with no fix needed.
+- 2026-12-09 00:5x: Renut's hook map for XDK 2.0.5426 from hexic2-nx's (same D3D build): 314 hooks placed, the guest
+  data found, the layout port (hexic2-nx's tool) ready to apply.

@@ -1,0 +1,41 @@
+# transformers-nx (2026-12-09): Renut hooks placed by hand in Transformers: The Game (XDK 2.0.5426, the same D3D9 build as
+# hexic2-nx's Hexic 2). Read by tools/renut_hook_remap_transformers.py before out/renut_map/placed.json (the Hexic 2 hook
+# list moved by the constant-shift runs of its objects, each checked by the instruction count of Katamari's function and,
+# for the state hooks, by this game's state tables). One line: <D3D name> <this game's address or -> <evidence>.
+# "K&L" = tools/renut_best_match.py against kanelynch-nx's placed hooks (score, instruction counts);
+# "Hexic +X" = the same distance as between the two functions in hexic2-nx's hook list.
+D3DDevice_GetSamplerState_MinFilter 82365C30 the sampler table's row 5 (0x82708C98 + 5*12) getter; 12 instructions (Katamari 13)
+D3DDevice_GetSamplerState_MagFilter 82365DB8 the sampler table's row 4 getter; 12 instructions (Katamari 13)
+D3DDevice_SetStreamSource 82366650 K&L 0.70, n=71 both
+D3DDevice_SetIndices 823667F8 K&L 0.59, n=36 both; SetStreamSource +0x1A8 as in Hexic
+D3DDevice_SetGammaRamp 82366888 K&L 0.62 (n=49, tied with 82366950); the first of the two as in Hexic (SetPWLGamma +0xC8)
+D3DDevice_SetPWLGamma 82366950 K&L 0.62 (n=49); SetGammaRamp +0xC8 as in Hexic
+D3D_CleanupGprAllocationSetup 8235EC70 K&L 0.91, n=69 both
+D3DDevice_SetVertexShaderConstantB 8235F140 `addi r10,r10,2496` (Hexic's, the device's -128)
+D3DDevice_SetPixelShaderConstantB 8235F1A0 `addi r10,r10,2500`
+D3DDevice_SetVertexShaderConstantI 8235F200 `addi r11,r4,2504`
+D3DDevice_SetPixelShaderConstantI 8235F258 `addi r11,r4,2520`
+D3DDevice_ClearF 8236C840 K&L 0.63, n=73 both
+D3DDevice_Clear 8236C968 K&L 0.72, n=47 (Katamari 47); ClearF +0x128 as in Hexic
+D3D_SynchronizeToPresentationInterval 8236AB88 K&L 0.71, n=106 both
+D3DDevice_Swap 8236B030 K&L 0.47 (n=357; K&L's LTCG form 454); Synchronize +0x4A8 as in Hexic
+D3DDevice_Present 8236B5C8 K&L 0.54, n=76 (Katamari 76); Swap +0x598 as in Hexic
+D3DDevice_SetPredication 8236CA28 K&L 0.59, n=91 both; BeginTiling -0x170 as in Hexic
+D3DDevice_BeginTiling 8236CB98 n=353 (Katamari 353); EndTiling -0x588 as in Hexic
+D3DDevice_EndTiling 8236D120 K&L 0.54, n=302 (Katamari 302 / 304)
+D3DDevice_Resolve 8236E278 K&L 0.68, n=913 (K&L 963)
+D3DDevice_UnsetAll 82368580 AddRef +0x1F0 as in Hexic (hexic2-nx hooks it there; 27 instructions)
+Direct3D_CreateDevice 82368870 `li r3,22144` (the 0x5680 device, Hexic's size)
+D3DDevice_SetScreenExtentQueryMode 82368968 K&L 0.74, n=28 (Katamari 28)
+D3DDevice_BeginVertices 82367560 K&L 0.65, n=296 both
+D3DDevice_DrawVerticesUP 82367A00 BeginVertices' next function, n=23 (Katamari 23)
+D3DDevice_DrawVertices 82367A60 K&L 0.64, n=250 both
+D3DDevice_DrawIndexedVertices 82367E48 K&L 0.66, n=278 both; DrawVertices +0x3E8 as in Hexic
+D3DDevice_DrawIndexedTessellatedVertices - not linked: DrawIndexedVertices' next functions are 12 and 48 instructions (Katamari 374)
+D3D_CDevice_KickOff 82371CF8 K&L 0.45, n=58 (Hexic placed the same, its own count)
+D3D_CDevice_KickOffSegment 82371B70 K&L 0.61, n=97 both
+D3D_XenonGpu_Initialize 823707C8 K&L 0.63, n=116 (Katamari 116)
+D3D_InitializeApiState 82375A88 K&L 0.56, n=150 (Katamari 154 with 101 render rows; this XDK has 100)
+D3D_InitializePresentationParameters 82375CE0 K&L 0.56, n=143 (Katamari 143); InitializeApiState +0x258 as in Hexic
+D3D_CDevice_Uninitialize 82376428 K&L 0.37, n=102 (Katamari 111); InitializeApiState +0x9A0 as in Hexic
+D3DDevice_CreateVertexDeclaration 8235F7A0 XGRegisterVertexShader +0x2E0 as in Hexic (hexic2-nx hooks it there; 56 instructions)

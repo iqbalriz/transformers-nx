@@ -40,3 +40,90 @@ uninterrupted, decisions written down here.
 | `.xma` | 1387 | ~195 MB | `audio\_Dialogue`, `_Music`, `_SoundFX` |
 | `.cfg` | 4 | small | `audio\*.CFG` |
 | update | 1 | 0.4 MB | `default.xexp` |
+
+## Code generation (2026-12-09)
+
+- Config `app/renut_config.toml`: the base's codegen keys that need no per-game audit (as kanelynch-nx); the register
+  diet waits for this game's audits.
+- First codegen (`tools/codegen.ps1`, kanelynch-nx's build of the same SDK's generator): clean on its first run, the
+  title update applied ("XEX patch applied successfully: base version 0.0.0.1, new version 0.0.1.1"); no "target not
+  in any function".
+- Function discovery: `tools/pointer_fixpoint.py` 58 functions (one pass to the fixed point), `tools/gap_sweep.py` 33,
+  both in `app/overrides.toml` with their evidence; `tools/built_ptr_scan.py`: 0 candidates (17,398 functions).
+- setjmp `0x82667210` / longjmp `0x826670F0` by shape (the same XDK CRT routines as Kane & Lynch's; evidence in
+  `renut_config.toml`).
+- `tools/switch_check.py`: 0 tables without generated code; 2 odd shapes (bctr 0x82547EF8, 0x82549C78: tail calls
+  through function tables in data, as kanelynch-nx's two).
+- `tools/post_codegen.py` in full: exit 0.
+
+## The PC build (2026-12-09)
+
+- Host pieces from kanelynch-nx's build (same SDK): `sdk/out/win-amd64`, the DXC shim's `dxc-bin`, FFmpeg's generated
+  config, `out/glslang/StandAlone/glslangValidator.exe` (the EDRAM compute shaders; the first build stopped without it).
+- The shader dump (`out/renut_shader_dump`) must exist before the first configure, or Renut's gpu.cmake runs a Renut
+  checkout's `tools/dump_shaders.py`, which this tree has not. `tools/transformers_shader_scan.py` (kanelynch-nx's
+  scan; a single file may be given): **61 containers in the image (21 vertex, 40 pixel), none found in `TRANS.DAT`**.
+  TRANS.DAT is Traveller's Tales' archive: an 8-byte header (`63FA89FF 3C740200`), plain text in places (animation
+  scripts at 0x100000) and incompressible data elsewhere (64 KB windows at 1 GB and 1.5 GB do not deflate): its files
+  are compressed, so a byte scan cannot see their shaders. Renut captures what the game creates at run time
+  (`renut_shader_capture`) for the next build; an unpacker for TRANS.DAT is the way to have them all up front.
+
+## Renut at Transformers' Direct3D (XDK 2.0.5426; 2026-12-09)
+
+hexic2-nx (github.com/ChanseyIsTheBest/hexic2-nx, GPL-3.0; a shallow clone in `transformers\ref\hexic2-nx`, read
+only) ported Renut to Hexic 2, which links **the same Direct3D build** (D3D9 2.0.5426.2): its hook list, layout port
+and data finders apply here, at other addresses.
+
+### Placing the hooks
+
+- The two signature tables give leads only (`out/renut_map/find_5632.txt`: 51; `find_6534.txt`: 38): neither XDK.
+- **Hexic 2's addresses minus this game's run in constant shifts**: the 48 leads that are also Hexic hooks fall into a
+  few runs of one delta each (0x0FDBBA08 for the texture layout functions, 0x0FDB8F30 for the resource functions, ...):
+  the library's objects are whole, only their link order differs. `out/renut_map/place.py` moves each Hexic hook by
+  the delta of its nearest lead in Hexic's order, kept only where that lands on a function start here; 236 of those
+  have **Katamari's instruction count exactly** (the 5632 table's count): `out/renut_map/placed.json` (285 with the
+  leads). Every placed render / sampler state getter and setter is in this game's state tables (below): 0 outside.
+- The rest by hand (`tools/renut_hook_map_transformers.txt`, 34 lines with evidence): `tools/renut_best_match.py`
+  against kanelynch-nx's placed hooks (its generated tree is on this PC) and Hexic's distances between neighbours
+  (SetStreamSource -> SetIndices +0x1A8, Swap -> Present +0x598, BeginTiling -> EndTiling +0x588, ...), the shader
+  constant setters by their immediates (`addi r10,r10,2496` / 2500, `addi r11,r4,2504` / 2520), Direct3D_CreateDevice
+  by `li r3,22144` (the 0x5680 device). Not linked here: DrawIndexedTessellatedVertices. Left as Katamari had them
+  (unhooked): SetClipPlane and XGRegisterPixelShader, whose Hexic positions are other functions here.
+- `tools/renut_hook_remap_transformers.py` (kanelynch-nx's tool, by D3D name): 314 hooks placed (30 by hand, 284 from
+  placed.json), 7 left unhooked as not placed (Acquire / ReleaseThreadOwnership as Hexic, BeginRingManual,
+  Buffer2Frames x2, SetTexture_Inline, DrawIndexedTessellatedVertices); report `out/renut_map/remap_report.txt`.
+
+### Guest data
+
+| What | Katamari | Transformers | Evidence |
+|---|---|---|---|
+| render / sampler state tables | `0x82AD8E48` / `0x82AD9308` | `0x827087E8` / `0x82708C98` | 100 rows (10 stubs `8220E380` / `821759F0` first) and 20; InitializeApiState sub_82375A88 `cmplwi cr6,r30,400` |
+| XDK build qword | `0x82AD93F8` | `0x82708E68` | the value 2.0.5426 QFE 2 |
+| VdGlobalDevice import record | `0x82000750` | `0x820007A0` | D3D_LockResource sub_8235CD38's first two references |
+| D3DCAPS9 | `0x820FC1F8` | `0x82036F10` | Katamari's bytes; GetDeviceCaps sub_82368928 copies it |
+| full viewport | `0x820FAEB4` | `0x82036E9C` | Katamari's bytes |
+| format table | `0x820FA9D0` | `0x8201A920` | Katamari's bytes |
+| no-large-pages flag | `0x8315DFE0` | `0x827AD708` | XPhysicalAlloc sub_821F4C40 (`lwz r11,-10488(0x827B0000)`, the MmAllocatePhysicalMemoryEx caller) |
+| HiZ owner | `0x8315E830` | `0x828DF400` | CreateSurface sub_8235C6D0, Destroy sub_8235CB50 |
+| XMemFree / XMemAlloc | `sub_824CAB98` | `sub_82358C40` / `sub_82358BA8` | Destroy frees with `lis r4,0xB1800000`; 82358C40 sends physical blocks to XPhysicalFree, the rest to the heap |
+| GetCurrentThreadId | `sub_824C1C10` | `sub_823590A0` | `lwz r11,256(r13); lwz r3,332(r11); blr`, the only copy |
+
+### The device layout
+
+Hexic 2's (tools/renut_port_transformers.py = hexic2-nx's renut_port_hexic2.py with the addresses above): 100 render
+states, the constants at +0x400 (not +0x480), every field after them 128 bytes below Katamari's, the device 0x5680.
+Two of its exact edits were re-fitted to this base (d3d_native.h's FenceNoWrite / FenceRingBits block, port 435, moved
+-128 too; draw.h's own-declaration range 0x2F98 -> 0x2F18).
+
+## First boots on the PC (2026-12-09, emulated GPU)
+
+- `boot1` (120 s, `--banjo_renderer=emulated --gpu_plugin=xenos`): no error lines; the XMedia intro movie
+  (`FMV\*\Transformers_intro.wmv`) plays on the game's own player; audio (XMA) decodes.
+- `menu1` (300 s; input_script `15:START@2r,25:A@2r,...` every 10 s to 145 s then every 15 s, sticks from 230 s):
+  **gameplay** (Bumblebee in the first level, the HUD and minimap) from about 270 s. No fix was needed to get there.
+- The game looks for a shader cache of its own on `D:\SHADERS\0X<hash>` (opens to read, then to create: a developer
+  cache of shaders it compiles at run time, D3DX9 being linked) and for `D:\stuff\LegoCubeMap.dds`,
+  `D:\SPECTXTF_360.TEX`; `D:` is not mapped, the opens fail and the game goes on (its data comes from TRANS.DAT).
+- TRANS.DAT's index (`~header word << 8`, here 0x76059D00, 160,828 bytes): version -2, 3,269 files of {offset >> 8,
+  stored size, size, type}; 3,135 stored as they are, 134 compressed (type 2). So the byte scan did see nearly all
+  the files: the game's shaders are not kept as Xenos containers there (compiled at run time, or in the 134).
