@@ -18,3 +18,8 @@ One line per step, newest last. Times are local (the PC's clock).
   (`renut1`-`renut4`): every draw was dropped for "no host shader" until the shaders the game compiles at run time were
   captured (44, then 133 more) and built in; `renut4` (menu1's buttons) reaches **gameplay at 60 fps** (Bumblebee in
   the first level, the HUD and minimap; 1,100-2,900 draws a frame), 0 draws dropped, 0 shaders missing.
+- 2026-12-09 02:xx: step 1's census (`cg13_gameplay1`, 900 s, Renut on Vulkan, title to the first level's fights) and
+  docs/transformers-near-exact.md: CG-13 69 of 89 windows, every site a threshold or culling compare (ON kept); layout
+  guard retired clean, verify 0 of 491,167 draws; relaxed floats within one ulp; denormal float copies 7.5 M (flush
+  off); 84 indirect promotions written. Step 2: cc_entry none, cc_exit 6 reads all `twi 31,r0,22` (value-independent).
+  Hook argument registers: all 316 read theirs (non-LTCG).

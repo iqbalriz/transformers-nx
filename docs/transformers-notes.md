@@ -144,3 +144,30 @@ only the off:: constants (already Hexic's values), dirty-bit masks and other lit
 - `renut4`: the title screen, the menus and **gameplay** at 60 fps (Bumblebee in the first level), 0 draws dropped,
   0 shaders missing, no error lines. A shader the game compiles in a later level is captured the same way; the
   console package carries the library made from every capture (step 10).
+
+## Hook argument registers (2026-12-09)
+
+There is no Katamari generated tree on this machine for tools/arg_regs_compare.py, so this game's own reads were
+listed instead (out/renut_map/hook_arg_reads.txt: every hooked function's argument registers read on entry, by
+arg_regs_compare's entry_reads). All 316 hooked functions read their arguments. This Direct3D is not LTCG-linked, so
+no constant argument was dropped, as in Hexic 2's same build. The one function listed with no reads, D3D_SetViewport
+(sub_82366B68), is a false alarm: its prologue calls the FPR save helper two instructions after `mflr r12`, which the
+tool does not step over. After the helper it reads r3 and f1-f6, as the hook's (device, x, y, width, height, min_z,
+max_z) takes them.
+
+## The calling convention (porting prompt step 2, 2026-12-09)
+
+- tools/cc_entry_census.py: "pointer-reached functions reading v0 or v32-v63 on entry (must be none): none".
+- tools/cc_exit_census.py: 5,209 indirect call sites, 6 with an EXIT_DEAD register read after the call, all r0. By
+  tools/cc_exit_reads.py, all 6 are `twi 31,r0,22`, an unconditional trap whose result does not depend on r0
+  (sub_823DF780 twice, sub_823A7968, sub_8236F988, ...). They are value-independent, so the exit liveness stays on
+  (no SASRT_REG_LIVENESS_EXIT_ABI=0).
+
+## The census run (porting prompt step 1, 2026-12-09)
+
+`cg13_gameplay1`, 900 s on Renut (Vulkan), from the title screen to the first level's fights: docs/transformers-near-exact.md
+has every number. In short: CG-13 met denormals in 69 of 89 windows (1.9 % of FPU-mode regions). Every site looked at
+is a threshold compare or a culling test that gives the same result with the value flushed, so `BLUR_FPCR_ONE_MODE`
+stays ON. The delta layout guard retired clean, and the snapshot verify found 0 of 491,167 draws different. The game
+writes round-toward-zero into the FPSCR (396 times), which step 7 checks under one flush mode. app/indirect_promotions.txt
+now has 84 sites (step 6 applies them with a code generation).
