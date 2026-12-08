@@ -34,7 +34,12 @@ fp_moves_modeless = true
 # audits (tools/read_before_write.py, tools/non_argument_audit.py), as Katamari's first generations did
 # (docs/transformers-notes.md, "Code generation").
 
-# setjmp / longjmp: to be found for this game (tools/ppc_dis.py by shape; docs/transformers-notes.md).
+# setjmp / longjmp (by shape, tools/ppc_dis.py; 2026-12-09; the same XDK CRT routines as Kane & Lynch's): setjmp
+# 0x82667210 checks a hook word (`lis r4,0x8293; lwz r0,-7212(r4); bnectr`), then saves LR, CR, f14-f31 (`stfd f14,0(r3)`
+# ...) into the buffer at r3 (7 callers); longjmp 0x826670F0 (`mr r7,r3`, a call to the unwinder 0x82358900, then
+# `lfd f14,0(r7)` ... `ld r13,152(r7)` ...) reloads them (22 references).
+setjmp_address = 0x82667210
+longjmp_address = 0x826670F0
 
 project_name = "renut"
 file_path = "assets/default.xex"

@@ -2,3 +2,10 @@
 
 One line per step, newest last. Times are local (the PC's clock).
 
+- 2026-12-09 00:0x: disc extracted (4.6 GB: TRANS.DAT 1.9 GB, 236 .wmv, 1387 .xma), title update #1 (default.xexp
+  only) and the "Unlocks Pack" DLC (one 9-byte file) extracted.
+- 2026-12-09 00:1x-00:3x: repo from the base's files; Katamari's pieces out and kanelynch-nx's generic fixes in (as
+  that port's commit d37c355d, renamed); Ryujinx data folder `ryu-data\transformers`.
+- 2026-12-09 00:4x: codegen clean on the first run with the title update (0.0.0.1 -> 0.0.1.1); pointer_fixpoint 58
+  functions, gap_sweep 33; setjmp 0x82667210 / longjmp 0x826670F0 by shape; built_ptr_scan 0 candidates;
+  switch_check: 0 tables without code, 2 odd shapes (tail calls through tables); post_codegen.py in full (exit 0).

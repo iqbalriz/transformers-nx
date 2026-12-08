@@ -1,3 +1,104 @@
 # transformers-nx: function boundaries found by the analysis tools and jump tables, each with its evidence.
 
 [functions]
+
+# Code pointers into unclaimed gaps, stored in data (vtables, callback tables) or built in code (lis/addi:
+# callbacks passed at run time), accepted by tools/pointer_fixpoint.py pass 1: the scratch listing fits
+# in the gap (or continues only into a registered function it branches to: "then the registered tail"),
+# ends in a terminator and reads no register that is undefined at a function entry. The comment says
+# where the pointer is stored ("pointer at") or built ("built at", inside the code range).
+"0x820DAB08" = { }  # 11 in the gap, then the registered tail sub_820DAB34, pointer at 0x826D0E50
+"0x82232AB0" = { }  # 2 instructions, pointer at 0x8201EE6C (+1 more)
+"0x8226B460" = { }  # 6 instructions, built at 0x82270720
+"0x8226B478" = { }  # 4 instructions, built at 0x82270744
+"0x8226B8D8" = { }  # 2 instructions, pointer at 0x82023290 (+1 more)
+"0x82270068" = { }  # 6 instructions, built at 0x822705F8 (+3 more)
+"0x82273060" = { }  # 3 instructions, pointer at 0x8202341C
+"0x823E0158" = { }  # 4 instructions, pointer at 0x820425E4 (+8 more)
+"0x823E0498" = { }  # 10 instructions, pointer at 0x820427B4 (+2 more)
+"0x823E04C0" = { }  # 10 instructions, pointer at 0x820427B8 (+2 more)
+"0x823E04E8" = { }  # 10 instructions, pointer at 0x820427BC (+2 more)
+"0x823E0510" = { }  # 10 instructions, pointer at 0x820427C0 (+2 more)
+"0x823E0940" = { }  # 8 instructions, pointer at 0x820427F4 (+1 more)
+"0x823E0960" = { }  # 4 instructions, built at 0x823E998C (+1 more)
+"0x823E0970" = { }  # 4 instructions, built at 0x823E9AB4
+"0x823E0980" = { }  # 4 instructions, built at 0x823EA34C
+"0x823E0990" = { }  # 4 instructions, built at 0x823E9DB4
+"0x823E09A0" = { }  # 4 instructions, built at 0x823E9B94
+"0x823E09B0" = { }  # 4 instructions, built at 0x823E98EC
+"0x823E09C0" = { }  # 4 instructions, built at 0x823E9E04
+"0x823E09D0" = { }  # 4 instructions, built at 0x823E9BE4
+"0x823E09E0" = { }  # 4 instructions, built at 0x823E993C
+"0x823E09F0" = { }  # 4 instructions, built at 0x823E9E54
+"0x8243AB28" = { }  # 6 instructions, built at 0x8243AB5C
+"0x82510D78" = { }  # 6 in the gap, then the registered tail sub_82510D90, pointer at 0x82076790
+"0x825406B0" = { }  # 5 instructions, pointer at 0x8207ACAC (+1 more)
+"0x8255E6A0" = { }  # 6 instructions, pointer at 0x82083678 (+1 more)
+"0x82563948" = { }  # 3 instructions, pointer at 0x82083798 (+4 more)
+"0x82564280" = { }  # 6 instructions, pointer at 0x82083828
+"0x825678E0" = { }  # 9 in the gap, then the registered tail sub_82567904, pointer at 0x820836A0 (+4 more)
+"0x82567928" = { }  # 7 in the gap, then the registered tail sub_82567944, pointer at 0x82083694 (+4 more)
+"0x8256C2C0" = { }  # 2 instructions, pointer at 0x82084860
+"0x8256C2D8" = { }  # 2 instructions, pointer at 0x82084848
+"0x8256C2F0" = { }  # 2 instructions, pointer at 0x82084850
+"0x8256C300" = { }  # 2 instructions, pointer at 0x82084820
+"0x8256D218" = { }  # 2 instructions, pointer at 0x8208483C
+"0x8256E3A8" = { }  # 2 instructions, pointer at 0x82084920
+"0x8256E3B0" = { }  # 2 instructions, pointer at 0x82084958
+"0x8256E3C8" = { }  # 2 instructions, pointer at 0x82084960
+"0x8256E3E0" = { }  # 2 instructions, pointer at 0x8208484C (+1 more)
+"0x8256E3E8" = { }  # 2 instructions, pointer at 0x82084924
+"0x8256E3F0" = { }  # 2 instructions, pointer at 0x82084828 (+1 more)
+"0x82587E78" = { }  # 4 instructions, pointer at 0x8208699C
+"0x8258DA40" = { }  # 2 instructions, pointer at 0x82086FD8 (+1 more)
+"0x8258FCF8" = { }  # 2 instructions, pointer at 0x8208703C
+"0x8258FD18" = { }  # 2 instructions, pointer at 0x82087034
+"0x8258FE98" = { }  # 8 instructions, pointer at 0x82087088
+"0x8258FEB8" = { }  # 8 instructions, pointer at 0x8208708C
+"0x8258FED8" = { }  # 8 instructions, pointer at 0x82087090
+"0x8258FEF8" = { }  # 8 instructions, pointer at 0x82087094
+"0x8258FF18" = { }  # 8 instructions, pointer at 0x82087098
+"0x8258FF38" = { }  # 8 instructions, pointer at 0x8208709C
+"0x8258FF58" = { }  # 8 instructions, pointer at 0x820870A0
+"0x8258FF78" = { }  # 8 instructions, pointer at 0x820870A4
+"0x8258FF98" = { }  # 8 instructions, pointer at 0x820870A8
+"0x8258FFB8" = { }  # 8 instructions, pointer at 0x820870AC
+"0x82591838" = { }  # 4 instructions, built at 0x82593E88
+"0x82597078" = { }  # 2 instructions, pointer at 0x82086FC4 (+1 more)
+
+# Complete functions in unclaimed gaps without a pointer the pointer sweep sees (tools/gap_sweep.py pass 1): the scratch listing fits in the gap (or continues only into a registered tail it branches
+# to), ends in a terminator, reads no register that is undefined at a function entry. First case:
+# 0x82689770, the first PC boot's "Call to invalid or unregistered function".
+"0x820C1D48" = { }  # 1 instructions, gap sweep
+"0x820DDC4C" = { }  # 1 instructions, gap sweep
+"0x821556D8" = { }  # 1 instructions, gap sweep
+"0x82155AC8" = { }  # 1 instructions, gap sweep
+"0x82155EB0" = { }  # 1 instructions, gap sweep
+"0x821562B0" = { }  # 1 instructions, gap sweep
+"0x82156D20" = { }  # 1 instructions, gap sweep
+"0x82156E08" = { }  # 1 instructions, gap sweep
+"0x82157F28" = { }  # 1 instructions, gap sweep
+"0x8215B908" = { }  # 1 instructions, gap sweep
+"0x82170AE0" = { }  # 1 instructions, gap sweep
+"0x82170B08" = { }  # 1 instructions, gap sweep
+"0x82192994" = { }  # 1 instructions, gap sweep
+"0x821E7FA8" = { }  # 1 instructions, gap sweep
+"0x82204430" = { }  # 1 instructions, gap sweep
+"0x8227C5A0" = { }  # 1 instructions, gap sweep
+"0x8227F4D0" = { }  # 1 instructions, gap sweep
+"0x8228E2F0" = { }  # 1 instructions, gap sweep
+"0x8229DC18" = { }  # 1 instructions, gap sweep
+"0x822A1488" = { }  # 1 instructions, gap sweep
+"0x822C02C4" = { }  # 1 instructions, gap sweep
+"0x82408144" = { }  # 1 instructions, gap sweep
+"0x824378CC" = { }  # 1 instructions, gap sweep
+"0x824638D8" = { }  # 1 instructions, gap sweep
+"0x82463910" = { }  # 1 instructions, gap sweep
+"0x8246A41C" = { }  # 1 instructions, gap sweep
+"0x82479FE8" = { }  # 1 instructions, gap sweep
+"0x824A29CC" = { }  # 1 instructions, gap sweep
+"0x824A432C" = { }  # 1 instructions, gap sweep
+"0x8255BD6C" = { }  # 1 instructions, gap sweep
+"0x82584F58" = { }  # 1 instructions, gap sweep
+"0x82591AF8" = { }  # 1 instructions, gap sweep
+"0x82591B28" = { }  # 1 instructions, gap sweep
