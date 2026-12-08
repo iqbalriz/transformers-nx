@@ -39,3 +39,6 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-09 06:xx: step 10: the rc1 console package (builds/2026-12-09_0555_rc1); the release NRO (177 run-time
   shaders built in); transformers-nx-installer (commit 5c76e9a, not pushed): Node build and check_zip OK, the zip's
   folder in Ryujinx to gameplay; an H.265 test movie decoded by nxvideo in Ryujinx.
+- 2026-12-09 06:4x: step 11: base handoffs 2 (run_pc.ps1's -Extra and paths with spaces; patch, applied here too) and
+  3 (the installer's check_zip.py and an update file in the game folder) added to ../out/base-handoff.md. Waiting on
+  the user: console runs, PGO + LTO, pushes, the decisions in the final report.
