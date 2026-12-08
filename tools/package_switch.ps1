@@ -1,4 +1,4 @@
-# kanelynch-nx: the Switch package (the request's step 10), as banjo-nx's builds/ folders (Katamari's script, rewritten
+﻿# kanelynch-nx: the Switch package (the request's step 10), as banjo-nx's builds/ folders (Katamari's script, rewritten
 # for Kane & Lynch 2026-12-05):
 #   ..\builds\<date>_<time>_<name>\
 #     COPY_TO_SD_switch_transformers-nx\   transformers-nx.nro; transformers.toml (dist's renut_play.toml: the player's options,
@@ -61,16 +61,16 @@ function Copy-Folder([string]$from, [string]$to, [string]$what) {
 }
 if ($GameRoot) { Copy-Folder $GameRoot (Join-Path $sd "game_root") "the game files" } else {
     Set-Content -Path (Join-Path $sd "game_root\PUT_YOUR_GAME_FILES_HERE.txt") -Encoding ascii -Value `
-        "Extract your own Kane & Lynch: Dead Men disc here: default.xex and the rest of the disc's files (README.txt)."
+        "Extract your own Transformers: The Game disc here: default.xex, TRANS.DAT, audio\ and FMV\ (README.txt)."
 }
 if ($Update) { Copy-Folder $Update (Join-Path $sd "update_root") "the title update" } else {
     Set-Content -Path (Join-Path $sd "update_root\PUT_YOUR_TITLE_UPDATE_HERE.txt") -Encoding ascii -Value `
-        ("Required: your title update's files (default.xexp, KaneAndLynch.zip, data.zip) here. Without them the game " +
-         "stops at its dirty-disc message (README.txt).")
+        ("Required: your title update's default.xexp here (Title Update 1). The port is recompiled from the updated " +
+         "code, so it does not start without it (README.txt).")
 }
 if ($Dlc) { Copy-Item (Join-Path $Dlc "*") (Join-Path $sd "dlc") -Recurse -Force } else {
     Set-Content -Path (Join-Path $sd "dlc\PUT_THE_DLC_PACKAGES_HERE.txt") -Encoding ascii -Value `
-        "Optional: your DLC packages (The Dope Bag; Xbox 360 LIVE files) here; installed at the first start."
+        "Optional: your DLC package (the Unlocks Pack; an Xbox 360 LIVE file) here; installed at the first start."
 }
 if (Test-Path $elf) { Copy-Item $elf (Join-Path $out "transformers-nx.elf") }
 Copy-Item (Join-Path $root "dist\switch\README.txt") $out
