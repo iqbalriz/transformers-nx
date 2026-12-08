@@ -171,3 +171,54 @@ is a threshold compare or a culling test that gives the same result with the val
 stays ON. The delta layout guard retired clean, and the snapshot verify found 0 of 491,167 draws different. The game
 writes round-toward-zero into the FPSCR (396 times), which step 7 checks under one flush mode. app/indirect_promotions.txt
 now has 84 sites (step 6 applies them with a code generation).
+
+## The Switch build (porting prompt step 3, 2026-12-09)
+
+- **Tools:** the deko3d host-shader tools (uam built with MSYS2's gcc, SPIRV-Cross from RenderDoc 1.46) were copied
+  from kanelynch-nx's out/deko3d_tools: they are built on this PC and are in no repository.
+- **The shader cache for the Switch:** tools/renut_switch_shader_cache.py `--pc app/out/pc` (this repository's PC
+  folder; the tool's default is app/out/pc-me) writes app/out/renut_switch/shader_cache_switch.cpp from the PC tree:
+  all 238 shaders the PC runs captured (177) or the image scan found (61), SPIR-V only.
+- **The built-in config's raw string:** `R"TRANSFORMERSCONFIG(...)"` did not compile. A raw-string delimiter has at
+  most 16 characters, and that one has 18. It is `TFCONFIG` now (app/src/transformers_builtin_config.h.in).
+- **NRO:** author Iqbalriz, version 1.0.0 (kanelynch-nx's rules). The icon is tools/switch/icon/transformers_icon.jpg,
+  the game's own title image from its XDBF (64x64, scaled to 256x256; git-ignored, game-derived). It is a stand-in
+  until the user gives a cover.
+- **The tomls** (app/transformers_switch_defaults.toml, app/transformers_switch.toml): rewritten from kanelynch-nx's;
+  each key's evidence is beside it.
+  - Renut on deko3d; post-process precision "Game"; shadows "1x"; docked at 720 lines; a release build's logging; no
+    forwarder.
+  - SMAA after ps 0E67753852849788. The draw log (smaa1, PC, gameplay frame 15682) shows the scene drawn to
+    1280x704 at 2 samples, the blur/bloom chain at 640x352 and 320x352, then a 13,572-index full-screen grid onto
+    1280x736 with that shader. That is the last full-screen draw before the HUD.
+  - SMAA is off in both modes (pixel-identical; kanelynch-nx's choice).
+  - **The game's own MSAA is 2x** ("resolve of a 1280x704 2x view", two tiles). Renut's msaa_level 1 draws it
+    single-sampled, so edges are harder than on the 360. msaa_level 2 (the game's own count, more GPU work) or SMAA
+    (an addition) is the user's decision. The player's toml says "2 (the Xbox 360's own for this game)".
+  - `banjo_late_input` stays on: "first reads on the swapping thread 601, on another 0" (renut4).
+  - Step 5's four keys, from the census run: `sasrt_gpu_skip_inert_draws` false (0 in 89 of 89 windows),
+    `ultimate_renut_replay_inherit_same` false (the game records no command buffers that are replayed),
+    `banjo_renut_stream_redeem` false (no line in 900 s), `banjo_renut_tags_check` the base's 32 (its line never
+    printed: nothing is recorded).
+  - Not taken from Kane & Lynch: guest_readonly_as_readwrite (no MmSetAddressProtect here), thread_event_pulse_exact
+    (PulseEvent 0 a second), net_offline_sockets and xam_guest_signin_on_connect (not used here).
+- **Emulator SD:** `ryu-data\transformers\sdcard\switch\transformers-nx\game_root` and `update_root` are junctions to
+  E:\Ports\Xbox Recomp\transformers\game and ...\update (no copy; game data stays out of the repository).
+
+## Ryujinx (porting prompt step 4, 2026-12-09)
+
+- **emu_switch1:** every draw that needed a game shader failed ("Creating shader ... failed", 148 shaders). The deko3d
+  GLSL package had not been made: tools/switch_shaders.ps1 (XenosRecomp, SPIRV-Cross, uam's GLSL, the package) must
+  run before the Switch build. Then reconfigure: banjo_renut_gpu.cmake checks for deko3d_glsl_switch.cpp at configure
+  time, so a folder configured without it does not add it on a plain rebuild.
+- **emu_switch2:** the game ran to gameplay with every shader. The top-left quarter of the screen showed scaled-down
+  copies of the scene (the bloom pyramid). The cause is `renut_post_process_precision = "Game"` (from kanelynch-nx's
+  toml). It reproduces on the PC with that key (ppgame1). It is a Renut fault any game can hit: out/base-handoff.md 1
+  in E:\Ports\Xbox Recomp\transformers. The Switch default is now "High", as on the PC.
+- **emu_switch3:** the right picture (the title, the menus, the first level, the pause menu). Snapshot verify 0
+  differences after start-up; one start-up window has 1 of 520 draws different, at device +0x300B. That is the last
+  byte of the FVF word the game's SetFVF (sub_82360E98, no hook) stores next to its own declaration. Renut reads no
+  part of that word, so the picture cannot change (as kanelynch-nx's +0x2FEB). Layout guard retired clean. 0 error
+  lines.
+- **Audio:** FL FR C in every window, RL / RR in some, LFE 0: the game mixes 5.0.
+- **Emulator fps** are not measured or compared (the console decides).

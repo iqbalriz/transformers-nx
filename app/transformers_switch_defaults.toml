@@ -16,9 +16,15 @@
 banjo_renderer = "renut"
 renut_gpu_backend = "deko3d"
 
-# Pixel-identical with the console: the bloom and depth-of-field buffers at the console's 8 bits ("High" is 16), and
-# the shadow maps at the console's size ("Resolution" scales them with the render size).
-renut_post_process_precision = "Game"
+# The bloom buffers at 16 bits ("High", the PC's default). "Game" (the console's 8 bits) breaks this game's picture.
+# Found 2026-12-09: emu_switch2 in Ryujinx, then reproduced on the PC with --renut_post_process_precision=Game
+# (ppgame1). With "Game", scaled-down copies of the scene cover the screen's top-left quarter. The game draws its bloom
+# pyramid (640x352, 320x352) in the main target's format, and then Renut binds those targets as the first rows and
+# columns of the 1280x736 target's image. The final composite then blends them in. With "High" the small targets are
+# 16-bit unorm (8-bit's [0, 1] clamping kept) with images of their own, and the picture is right on both renderers.
+# docs/transformers-notes.md; the base's handoff (out/base-handoff.md).
+renut_post_process_precision = "High"
+# The shadow maps at the console's size ("Resolution" scales them with the render size).
 renut_shadow_resolution = "1x"
 
 # SMAA after the game's final composite. Found 2026-12-09 in the draw log of smaa1 (PC, gameplay in the first level,
