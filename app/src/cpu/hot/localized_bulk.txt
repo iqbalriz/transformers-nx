@@ -9,5 +9,173 @@
 # (every function still in generated code with at least 1 samples, all threads; tiny leaves of
 # 12 instructions or fewer, refused forms and app-mentioned addresses left out). Edit by hand freely: a
 # line is "<address> <what>".
-
 # kanelynch-nx (2026-12-04): Katamari's entries taken out; this game's come from its own profiles.
+821E4178 555 console samples, 26 instructions, 3 direct callees
+82307F18 513 console samples, 40 instructions, 0 direct callees
+82343EF0 505 console samples, 278 instructions, 0 direct callees
+822BA698 354 console samples, 24 instructions, 0 direct callees
+822312A8 222 console samples, 958 instructions, 19 direct callees
+8221EA40 185 console samples, 56 instructions, 0 direct callees
+822D5C20 169 console samples, 72 instructions, 0 direct callees
+822F7230 155 console samples, 14 instructions, 0 direct callees
+822D5950 140 console samples, 84 instructions, 0 direct callees
+82308390 93 console samples, 56 instructions, 4 direct callees
+8235EF30 90 console samples, 66 instructions, 2 direct callees
+82343E50 87 console samples, 40 instructions, 0 direct callees
+822B8238 68 console samples, 196 instructions, 5 direct callees
+822CBDE0 68 console samples, 34 instructions, 0 direct callees
+82232EC0 56 console samples, 92 instructions, 5 direct callees
+822BBE80 56 console samples, 34 instructions, 0 direct callees
+822F6F70 55 console samples, 36 instructions, 0 direct callees
+822BD8E0 53 console samples, 24 instructions, 0 direct callees
+822BD9D0 53 console samples, 56 instructions, 0 direct callees
+8235F038 49 console samples, 66 instructions, 2 direct callees
+822B7288 48 console samples, 68 instructions, 0 direct callees
+822C4A78 48 console samples, 46 instructions, 0 direct callees
+82564A58 47 console samples, 64 instructions, 0 direct callees
+82230670 33 console samples, 40 instructions, 2 direct callees
+82562068 33 console samples, 1458 instructions, 14 direct callees
+822B71E0 31 console samples, 42 instructions, 0 direct callees
+82218708 31 console samples, 138 instructions, 0 direct callees
+822BDBA0 30 console samples, 200 instructions, 9 direct callees
+822F7288 29 console samples, 168 instructions, 7 direct callees
+822DB610 27 console samples, 2482 instructions, 2 direct callees
+82233368 21 console samples, 92 instructions, 4 direct callees
+82230D68 18 console samples, 56 instructions, 0 direct callees
+8224AC08 18 console samples, 834 instructions, 10 direct callees
+822DDCD8 16 console samples, 430 instructions, 4 direct callees
+822C57C0 16 console samples, 50 instructions, 0 direct callees
+822CF738 15 console samples, 176 instructions, 3 direct callees
+82308470 14 console samples, 50 instructions, 2 direct callees
+822C4D40 12 console samples, 58 instructions, 0 direct callees
+822DB570 12 console samples, 40 instructions, 2 direct callees
+822F3A20 12 console samples, 58 instructions, 5 direct callees
+82251818 11 console samples, 42 instructions, 0 direct callees
+822DAE80 11 console samples, 146 instructions, 8 direct callees
+822B9778 9 console samples, 156 instructions, 4 direct callees
+820C9AC0 9 console samples, 102 instructions, 3 direct callees
+822D7F20 9 console samples, 206 instructions, 3 direct callees
+821C6F78 9 console samples, 42 instructions, 0 direct callees
+822B86C0 9 console samples, 134 instructions, 9 direct callees
+822B88D8 8 console samples, 136 instructions, 10 direct callees
+821D0D68 6 console samples, 58 instructions, 0 direct callees
+822F8678 6 console samples, 718 instructions, 8 direct callees
+822331B0 6 console samples, 110 instructions, 5 direct callees
+822CD7A0 6 console samples, 42 instructions, 0 direct callees
+822BB5D8 6 console samples, 340 instructions, 3 direct callees
+821D0700 6 console samples, 58 instructions, 3 direct callees
+82296B40 6 console samples, 48 instructions, 1 direct callees
+822DB238 6 console samples, 154 instructions, 17 direct callees
+821C7938 6 console samples, 94 instructions, 0 direct callees
+82296380 6 console samples, 54 instructions, 2 direct callees
+82296240 6 console samples, 50 instructions, 1 direct callees
+820C9658 6 console samples, 86 instructions, 0 direct callees
+822CD6E8 5 console samples, 46 instructions, 0 direct callees
+82261140 5 console samples, 58 instructions, 0 direct callees
+822F3D30 5 console samples, 356 instructions, 21 direct callees
+822F2248 4 console samples, 510 instructions, 5 direct callees
+822B7118 4 console samples, 50 instructions, 0 direct callees
+8220FF10 4 console samples, 472 instructions, 0 direct callees
+822E60B8 3 console samples, 260 instructions, 3 direct callees
+821F0DB8 3 console samples, 286 instructions, 32 direct callees
+820F4C60 3 console samples, 88 instructions, 4 direct callees
+822F4BA8 3 console samples, 42 instructions, 0 direct callees
+822A5C80 3 console samples, 364 instructions, 5 direct callees
+822BAFE8 3 console samples, 48 instructions, 0 direct callees
+822BBF08 3 console samples, 52 instructions, 0 direct callees
+8248D568 3 console samples, 242 instructions, 2 direct callees
+821E9490 3 console samples, 126 instructions, 1 direct callees
+82292E50 3 console samples, 74 instructions, 0 direct callees
+825609D0 3 console samples, 424 instructions, 2 direct callees
+82103640 3 console samples, 48 instructions, 3 direct callees
+8222AA70 3 console samples, 466 instructions, 6 direct callees
+822F46D0 3 console samples, 40 instructions, 3 direct callees
+82561070 3 console samples, 76 instructions, 0 direct callees
+82347FE8 3 console samples, 96 instructions, 0 direct callees
+82297108 3 console samples, 52 instructions, 5 direct callees
+82296008 3 console samples, 60 instructions, 0 direct callees
+8217D040 3 console samples, 98 instructions, 0 direct callees
+8256D390 3 console samples, 676 instructions, 21 direct callees
+82212340 3 console samples, 72 instructions, 0 direct callees
+822D8F50 3 console samples, 44 instructions, 6 direct callees
+822CCE30 3 console samples, 68 instructions, 2 direct callees
+822EAE78 3 console samples, 40 instructions, 1 direct callees
+822940B0 3 console samples, 58 instructions, 2 direct callees
+822F3688 3 console samples, 54 instructions, 6 direct callees
+822D7620 3 console samples, 48 instructions, 2 direct callees
+822A1660 3 console samples, 54 instructions, 0 direct callees
+82292CB0 3 console samples, 58 instructions, 1 direct callees
+8225D308 3 console samples, 624 instructions, 21 direct callees
+8218B6F0 3 console samples, 752 instructions, 7 direct callees
+821C7020 3 console samples, 92 instructions, 1 direct callees
+820CF8B0 3 console samples, 76 instructions, 1 direct callees
+821D1E20 3 console samples, 370 instructions, 6 direct callees
+822A5B28 3 console samples, 86 instructions, 4 direct callees
+82565DE0 3 console samples, 74 instructions, 1 direct callees
+8218F1C8 3 console samples, 110 instructions, 7 direct callees
+8217C8E8 3 console samples, 40 instructions, 1 direct callees
+8228B918 3 console samples, 582 instructions, 7 direct callees
+8217E290 3 console samples, 52 instructions, 0 direct callees
+8217CDA8 3 console samples, 86 instructions, 2 direct callees
+822CEA20 3 console samples, 54 instructions, 2 direct callees
+# transformers-nx (2026-12-09, step 6): the lines above from emu_profile1 (Ryujinx, 600 s, menus into the first
+# level; switch_hot_bulk.py --min-samples 3 --merge); the lines below from the PC profile pcprof1 (windows 4-7,
+# gameplay): guest functions with at least 100 PC samples not already listed, the same size rules.
+821EFDD8 20212 PC samples (pcprof1), 131 instructions, 20 direct callees
+822D6810 1691 PC samples (pcprof1), 359 instructions, 6 direct callees
+822F5518 1528 PC samples (pcprof1), 245 instructions, 8 direct callees
+82367E48 1159 PC samples (pcprof1), 278 instructions, 17 direct callees
+822F5BD8 976 PC samples (pcprof1), 93 instructions, 12 direct callees
+822BA6F8 873 PC samples (pcprof1), 24 instructions, 0 direct callees
+822F0740 859 PC samples (pcprof1), 63 instructions, 3 direct callees
+82294788 694 PC samples (pcprof1), 196 instructions, 12 direct callees
+821C8A78 588 PC samples (pcprof1), 308 instructions, 13 direct callees
+821DE948 556 PC samples (pcprof1), 319 instructions, 26 direct callees
+822D8258 554 PC samples (pcprof1), 393 instructions, 7 direct callees
+82220FD8 542 PC samples (pcprof1), 192 instructions, 6 direct callees
+822F7000 497 PC samples (pcprof1), 32 instructions, 0 direct callees
+820C9C58 455 PC samples (pcprof1), 101 instructions, 3 direct callees
+822BC1E0 419 PC samples (pcprof1), 275 instructions, 1 direct callees
+82296458 402 PC samples (pcprof1), 442 instructions, 14 direct callees
+822F4E68 337 PC samples (pcprof1), 232 instructions, 1 direct callees
+8220EE90 332 PC samples (pcprof1), 29 instructions, 0 direct callees
+82561508 321 PC samples (pcprof1), 51 instructions, 1 direct callees
+822B7E20 319 PC samples (pcprof1), 28 instructions, 1 direct callees
+82561748 318 PC samples (pcprof1), 91 instructions, 1 direct callees
+820C97B0 311 PC samples (pcprof1), 85 instructions, 0 direct callees
+823099A8 306 PC samples (pcprof1), 199 instructions, 2 direct callees
+825611A0 305 PC samples (pcprof1), 51 instructions, 1 direct callees
+82561A20 296 PC samples (pcprof1), 42 instructions, 1 direct callees
+82561AC8 293 PC samples (pcprof1), 331 instructions, 1 direct callees
+822F5EE8 291 PC samples (pcprof1), 128 instructions, 7 direct callees
+822308B0 286 PC samples (pcprof1), 34 instructions, 0 direct callees
+822C1D38 263 PC samples (pcprof1), 445 instructions, 6 direct callees
+822F5D50 254 PC samples (pcprof1), 102 instructions, 3 direct callees
+# out: 82227838 verify_bulk2 (PC, 2026-12-09): one difference in memory, byte +12 of a 32-byte range 0x7f in the copy and 0xff in the original (a sign bit, 3 passes in a row) after 38,482 calls; the function has vnmsubfp / fneg / fmadds, so most likely a NaN's sign written to memory. Kept out rather than excused.
+82564B88 219 PC samples (pcprof1), 247 instructions, 15 direct callees
+8256F240 209 PC samples (pcprof1), 164 instructions, 2 direct callees
+822F48A8 206 PC samples (pcprof1), 192 instructions, 6 direct callees
+822CC010 200 PC samples (pcprof1), 21 instructions, 0 direct callees
+822BDF58 198 PC samples (pcprof1), 14 instructions, 0 direct callees
+822B7D00 185 PC samples (pcprof1), 26 instructions, 5 direct callees
+82296E90 182 PC samples (pcprof1), 157 instructions, 4 direct callees
+82307FB8 176 PC samples (pcprof1), 22 instructions, 1 direct callees
+82296C00 174 PC samples (pcprof1), 163 instructions, 3 direct callees
+822CC410 169 PC samples (pcprof1), 30 instructions, 0 direct callees
+821DCA20 167 PC samples (pcprof1), 271 instructions, 25 direct callees
+82214CC0 166 PC samples (pcprof1), 156 instructions, 1 direct callees
+82211E48 163 PC samples (pcprof1), 22 instructions, 0 direct callees
+822C02C8 155 PC samples (pcprof1), 458 instructions, 15 direct callees
+822CC108 153 PC samples (pcprof1), 13 instructions, 0 direct callees
+821A9A00 136 PC samples (pcprof1), 535 instructions, 25 direct callees
+822CBED0 135 PC samples (pcprof1), 31 instructions, 0 direct callees
+823642F0 132 PC samples (pcprof1), 32 instructions, 0 direct callees
+821D50A8 129 PC samples (pcprof1), 124 instructions, 8 direct callees
+82366650 127 PC samples (pcprof1), 71 instructions, 2 direct callees
+82561270 121 PC samples (pcprof1), 166 instructions, 1 direct callees
+825618B8 119 PC samples (pcprof1), 90 instructions, 1 direct callees
+825615D8 115 PC samples (pcprof1), 91 instructions, 1 direct callees
+822F3760 113 PC samples (pcprof1), 163 instructions, 8 direct callees
+820D5678 113 PC samples (pcprof1), 35 instructions, 3 direct callees
+82230018 106 PC samples (pcprof1), 25 instructions, 2 direct callees
+822EE448 100 PC samples (pcprof1), 68 instructions, 10 direct callees

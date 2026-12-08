@@ -129,8 +129,20 @@ endif()
 # conversions not rare: 80 a second) and #42 (4 % of vector max/min lanes differ) out of the set; BLUR_NX_ONLY names
 # switches to use alone (a ;-list, for a bisect; #2 and #42 only this way), BLUR_NX_SKIP leaves some out. Every
 # generated file, the copies and the SDK change with them: retrain the PGO profile.
-option(BLUR_NEAR_EXACT "blur-nx's near-exact compile-time switches (not bit-exact in rare cases)" OFF)
-set(BLUR_NX_ONLY "" CACHE STRING "With BLUR_NEAR_EXACT: only these switches (a ;-list, for a bisect; empty: all)")
+# transformers-nx (2026-12-09, porting prompt step 7 a): ON in the Switch build with the switches whose census was 0
+# in every window of cg13_gameplay1 (docs/transformers-near-exact.md): #1 signalling NaNs at float copy stores, #2
+# NaNs into float-to-integer conversions, #17 divisions by zero and INT_MIN / -1, #5 XER[SO] in integer compares,
+# #42 vector max/min lanes (0 of 457,594 differ). #41 (2,252 NaN compares) and #19 (no census) stay out. The PC build
+# stays exact for the censuses.
+if(REXGLUE_PLATFORM_SWITCH)
+    set(_tf_near_exact_default ON)
+    set(_tf_nx_only_default "REX_NX_SNAN_PASS;REX_NX_FCTI_NO_NAN;REX_NX_DIV_NO_CHECK;REX_NX_XER_SO_ZERO;REX_NX_VMINMAX_FAST")
+else()
+    set(_tf_near_exact_default OFF)
+    set(_tf_nx_only_default "")
+endif()
+option(BLUR_NEAR_EXACT "blur-nx's near-exact compile-time switches (not bit-exact in rare cases)" ${_tf_near_exact_default})
+set(BLUR_NX_ONLY "${_tf_nx_only_default}" CACHE STRING "With BLUR_NEAR_EXACT: only these switches (a ;-list, for a bisect; empty: all)")
 set(BLUR_NX_SKIP "" CACHE STRING "With BLUR_NEAR_EXACT: every switch but these (a ;-list)")
 set(_blur_nx_switches REX_NX_SNAN_PASS REX_NX_DIV_NO_CHECK REX_NX_FCMP_NO_UN REX_NX_XER_SO_ZERO REX_NX_NO_TRAPS)
 if(BLUR_NEAR_EXACT AND NOT BLUR_NX_ONLY STREQUAL "")

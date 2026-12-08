@@ -89,3 +89,36 @@ out. The heaviest:
 No site divides by the value or normalises it, and every compare looked at gives the same result with the value flushed
 (thresholds 0.01, 0.25 and −radius). CG-13 stays ON for the Switch build. Run the census again in the later scenes and
 after any large change to the code generation.
+
+## Step 7: which switches are on (2026-12-09)
+
+**On in the Switch build:**
+- `BLUR_FPCR_ONE_MODE` (CG-13, the base's Switch default): every site is a threshold or culling compare (above).
+- `BLUR_NEAR_EXACT` with `BLUR_NX_ONLY` = REX_NX_SNAN_PASS (#1), REX_NX_FCTI_NO_NAN (#2), REX_NX_DIV_NO_CHECK (#17),
+  REX_NX_XER_SO_ZERO (#5) and REX_NX_VMINMAX_FAST (#42): each counted 0 in every window of cg13_gameplay1 (#42: 0 of
+  457,594 lanes differ). The default is in app/CMakeLists.txt, for the Switch only; the PC build stays exact so the
+  censuses can count.
+
+**Off:**
+- #41 REX_NX_FCMP_NO_UN: 2,252 float compares with a NaN.
+- #19 REX_NX_NO_TRAPS: no census for it. The game's traps are the `twi 31,r0,22` reads of step 2.
+- b `BLUR_NX_R1_ASSUME`: the r1 mirror census is clean (0 differences after 8.92 G calls in the census, 1.03 G more
+  in verify_bulk2), but the guard build of the step was not made. A console profile has to show the r1 saves first.
+- c `BLUR_LOCALIZE_ABI_TRUST`: the game has setjmp / longjmp (0x82667210 / 0x826670F0), the callees that break the
+  ABI. Off.
+- d The stack-frame elisions: not built (needs a SSASR_STALE_CENSUS build and every reader classified).
+- e Loose barriers: off (`SSASR_NON_EXACT` OFF).
+- f NaN signs and loose stack forwarding: off. The PC guard found a NaN's sign stored to memory (sub_82227838 above).
+- g Relaxed floats: census within one ulp, but it can change the picture: the user's decision.
+- h The denormal flush of the float copies: 7.5 M denormal singles through float copies, off.
+- i LiveOut trimming: on, as in the base. Its poison race is below.
+- j The exact options: off (no console A/B yet). The N18 census shows word 2's tags come alone (2.10 and 2.17), so
+  `ssasr_tags_narrow` could narrow them; that needs the guard race and a console gain first.
+- k The threading keys: off, because the game does not use what they speed up. Handle lookups were 1,132 a second
+  with the lock never taken (the key wants about 10,000). Critical-section waits, mutant waits, PulseEvent and
+  SignalObjectAndWait on an event were all 0.
+
+**Checked:** the Switch NRO with this set and the 162 machine copies in Ryujinx (`emu_bulk1`, 600 s): into gameplay,
+the same picture, 0 errors. The census counted 0 of the events these switches change, so the PC build was not rebuilt
+with them for a separate verify run (it would compare the copies with originals built the same way). The console A/B
+waits for the user's word.

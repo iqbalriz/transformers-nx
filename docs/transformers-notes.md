@@ -266,3 +266,49 @@ Kane & Lynch.
 Three movies played by FFmpeg (WMV3: 311, 224 skipped by the test keys, 125 frames), 0 failed, 0 damaged, 0 errors;
 11.3 ms a frame to decode in the emulator. The H.265 path (NVDEC through nxvideo) waits for the installer's movies
 (step 10).
+
+## Step 5: the enhancement keys (2026-12-09)
+
+- The four keys decided from the census log (above, "The Switch build"): `sasrt_gpu_skip_inert_draws`,
+  `ultimate_renut_replay_inherit_same` and `banjo_renut_stream_redeem` false in transformers_switch_defaults.toml;
+  `banjo_renut_tags_check` the base's 32. `switch_perf_count_calls` is false in the player's toml.
+- The verify keys stayed clean with every other enhancement at the base's default: emu_switch3 and emu_wmv1 in
+  Ryujinx and the PC census, snapshot verify 0 of 491,167 draws different.
+- **Stereo (`audio_speaker_config=1`, PC `stereo1`, 340 s, menus into the first level).** The game ignores it. With
+  the speaker config at 00000001 it still writes the centre in nearly every gameplay frame, the rear pair in the
+  fights (RL up to 1,763, RR up to 1,757 of 1,876 frames) and the LFE in some scenes (up to 1,567). So there is no
+  stereo mix of its own to save the mixer's work, and the port keeps the exact default (0x00010001) and folds the 5.0
+  itself. A patch (blur-nx's tools/stereo_mix.py) is worth it only if audio shows near the top of a console profile.
+- `audio_switch_pump_pairs` stays off (the user's choice: +5.3 ms of latency for CPU).
+- The section 4 trials (vivapinata_shader_noearly and the like) are console A/B measurements: not turned on.
+
+## Step 6: the machine copies (2026-12-09)
+
+- **Ryujinx profile** `emu_profile1`: the Switch NRO for 600 s with `switch_profile_stacks = true` (the movies, title,
+  menus, into the first level). The register save / restore helpers (__savegprlr_N) take a large share of the guest
+  threads' samples, as in Kane & Lynch; the audio thread (XT@8255CCA0) is 70 % host code (the helpers, spin locks, the
+  XMA decoder's registers).
+- **PC profile** `pcprof1` (`banjo_pc_profile_s=60`, 430 s, the census script into the first level; windows 4-7 of
+  gameplay): sub_821EFDD8 7.0 % of all busy samples, then sub_82562068 1.8 %, sub_822DDCD8 1.6 %, sub_822D5C20 1.2 %
+  (the main thread's vector maths: sub_822D5C20 is also CG-13's second site).
+- **List** (app/src/cpu/hot/localized_bulk.txt): `switch_hot_bulk.py out/emu_runs/emu_profile1/rex_profile.log
+  app/out/switch/renut --write ... --min-samples 3 --merge` gave 108 functions (left out: 79 under 40 instructions, 4
+  tiny leaves); then the PC profile's guest functions with at least 100 samples not already listed, by the same size
+  rules (under 40 instructions only with 50 samples or more, no call-free leaf of 8 or fewer): 58 more. 166 in all.
+- Hand-written natives: none. The rules keep them to a console profile.
+- **Made:** a fresh codegen and one post_codegen (out/codegen_bulk1.log, out/post_codegen_bulk1.log): "bulk: 163
+  copies in 12 shards" (3 entries are Renut's own hooks and were left out by the tool). The same post_codegen applied
+  app/indirect_promotions.txt: 84 sites promoted to a guarded direct call (12 with two or three targets).
+- **PC verify** (`tools/run_pc_verify.ps1`, the guard on every call):
+  - `verify_bulk1` (430 s; the guard is slow, so this reached only the first level's loading screen): 95 of 163
+    copies reached, 296.6 M calls compared, 0 differences.
+  - `verify_bulk2` (900 s, the census script, into the first level): 163 of 163 reached, 587.4 M calls compared,
+    **1 difference**: sub_82227838 wrote 0x7F where the original wrote 0xFF (byte +12 of a 32-byte range, three passes
+    in a row) after 38,482 calls. The function is vector and float maths with vnmsubfp, fneg and fmadds, so this is
+    most likely a NaN's sign stored to memory. It is kept out with a `# out:` line instead of being excused. 6 more
+    register differences were a NaN's sign alone (taken as the same). Every other verify counter was 0: promoted
+    indirect calls 8.73 M checked, r1 mirror 1.03 G calls, stack forwards 1.79 M, flush-mode flow 1.45 G.
+- **Made again** without it (out/post_codegen_bulk2.log): 162 copies, the same 84 promotions.
+- **Ryujinx** (`emu_bulk1`, 600 s, the NRO with the 162 copies in place, the promotions and step 7's near-exact set;
+  NRO 54.9 MB): title, menus, the first level's loading and gameplay (Bumblebee in the town, the HUD and minimap; the
+  picture as before). 0 errors. Not a speed comparison (emulator runs are not compared).

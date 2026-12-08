@@ -32,3 +32,7 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-09 05:xx: step 8, movies: the game's XMedia WMV9 wrapper is Kane & Lynch's (filler sub_825C5008);
   transformers_wmv_ffmpeg.cpp at this game's addresses. PC wmv2 (mode 2): 120 pictures compared, 0 samples
   different; wmv1 (mode 1): 692 frames by FFmpeg, 0 failed. No Opus: every sound is XMA, no PCM ships.
+- 2026-12-09 05:xx-06:xx: step 5 (the four keys from the census; stereo ignored by the game, 5.1 kept). Step 6:
+  emu_profile1 (Ryujinx) and pcprof1 (PC) profiles, 166 machine copies listed, codegen + one post_codegen (also the 84
+  indirect promotions); verify_bulk2 (900 s) found one copy (sub_82227838, a NaN sign stored) and it was kept out: 162
+  copies. Step 7: near-exact #1, #2, #17, #5, #42 on in the Switch build; emu_bulk1 to gameplay, 0 errors.
