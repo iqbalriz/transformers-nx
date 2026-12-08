@@ -1,5 +1,7 @@
 # katamari-nx: one PC test run of app/out/pc/renut.exe: minimised, muted, its own log, PNG captures every N seconds
 # (nfsmw_captura_cada_s), stopped after -Seconds. Stops only the process it started.
+# kanelynch-nx (2026-12-04): -Game defaults to kanelynch/game; -Update mounts the title update folder (update:, its
+# KaneAndLynch.zip and data.zip; the game shows the dirty-disc error without it). "" for none.
 #   powershell -File tools/run_pc.ps1 -Seconds 120 -Name boot1 [-Every 15] [-Extra "--gpu_plugin=xenos --foo=1"]
 # The log is written unbuffered (log_file_writer = false): the run is stopped by force, which would drop the buffer.
 # -Visible: the window is shown (not minimised): Renut presents (and so captures and paces by vsync) only with a
@@ -9,8 +11,10 @@
 # ilomilo-nx (2026-11-25; renut-ultimate port 291): -UserData, another profile/save folder in place of out/pc_user
 # (a fresh profile: an empty folder); -License N passes --license_mask=N (an XBLA game: 1 the full game, 0 the
 # trial; the SDK's default is 0). Not given: not passed.
+# -MaxCaptures N: at most N screenshots (60 by default; with -Every 2 that is the first 2 minutes).
 param([int]$Seconds = 90, [string]$Name = "run", [int]$Every = 15, [string]$Extra = "", [switch]$Visible,
-      [string]$Game = "D:/beautifulkatamari/game", [int]$License = -1, [string]$UserData = "")
+      [string]$Game = "E:/Ports/Xbox Recomp/transformers/game", [int]$License = -1, [string]$UserData = "",
+      [string]$Update = "E:/Ports/Xbox Recomp/transformers/update", [int]$MaxCaptures = 60)
 $root = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path $root "app\out\pc"
 $exe = Join-Path $dir "renut.exe"
@@ -21,8 +25,9 @@ Remove-Item $log -ErrorAction SilentlyContinue
 $min = if ($Visible) { "false" } else { "true" }
 $args = @("--log_file=$log", "--audio_mute=true", "--window_start_minimized=$min", "--fullscreen=false",
           "--game_data_root=$Game", "--user_data_root=$(if ($UserData) { $UserData } else { "$root/out/pc_user" })",
-          "--nfsmw_captura_cada_s=$Every", "--nfsmw_captura_max=60", "--log_file_writer=false") +
+          "--nfsmw_captura_cada_s=$Every", "--nfsmw_captura_max=$MaxCaptures", "--log_file_writer=false") +
         @(if ($License -ge 0) { "--license_mask=$License" }) +
+        @(if ($Update) { "--update_data_root=$Update" }) +
         @($Extra -split ' ' | Where-Object { $_ })
 # banjo-nx (2026-11-19): Start-Process joins -ArgumentList's elements with spaces and quotes none of them, so a path
 # with a space ("D:\Banjo kazooie port\...") split into two arguments and the run wrote no log.
