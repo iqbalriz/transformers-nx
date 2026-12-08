@@ -48,3 +48,6 @@ pgo/*
 # 2026-11-11 (port 81): the in-place copies' form has a profile of its own (CMake BANJO_PGO_DIR_IN_PLACE), kept the same way
 pgo-inplace/*
 !pgo-inplace/*.gcda
+
+# transformers-nx (2026-12-09): the NRO icon is the game's own title image (its XDBF, 64x64 scaled to 256x256): game-derived
+tools/switch/icon/

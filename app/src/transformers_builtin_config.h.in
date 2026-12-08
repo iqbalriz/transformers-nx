@@ -4,6 +4,8 @@
 //   kTransformersPlayerConfig   app/transformers_switch.toml: the player's transformers.toml, written next to the NRO when there is
 //                           none (src/renut_app.h, DefaultConfigFile).
 #pragma once
+// transformers-nx (2026-12-09): the raw-string delimiter is TFCONFIG: a delimiter has at most 16 characters (C++), and
+// TRANSFORMERSCONFIG has 18.
 
-inline constexpr char kTransformersBuiltInConfig[] = R"TRANSFORMERSCONFIG(@TRANSFORMERS_BUILTIN_TEXT@)TRANSFORMERSCONFIG";
-inline constexpr char kTransformersPlayerConfig[] = R"TRANSFORMERSCONFIG(@TRANSFORMERS_PLAYER_TEXT@)TRANSFORMERSCONFIG";
+inline constexpr char kTransformersBuiltInConfig[] = R"TFCONFIG(@TRANSFORMERS_BUILTIN_TEXT@)TFCONFIG";
+inline constexpr char kTransformersPlayerConfig[] = R"TFCONFIG(@TRANSFORMERS_PLAYER_TEXT@)TFCONFIG";
