@@ -133,3 +133,14 @@ only the off:: constants (already Hexic's values), dirty-bit masks and other lit
 - TRANS.DAT's index (`~header word << 8`, here 0x76059D00, 160,828 bytes): version -2, 3,269 files of {offset >> 8,
   stored size, size, type}; 3,135 stored as they are, 134 compressed (type 2). So the byte scan did see nearly all
   the files: the game's shaders are not kept as Xenos containers there (compiled at run time, or in the 134).
+
+## First Renut runs on the PC (2026-12-09, Vulkan)
+
+- `--banjo_renderer=renut --renut_gpu_backend=vulkan`, menu1's buttons (START and A in turn every 10 s to 145 s, then A
+  every 15 s; out/pc_runs/menu_script.txt). The game compiles its shaders at run time (the `D:\SHADERS` cache above),
+  so none were in the build's shader library at first: Renut captured them (app/out/pc/shader_capture) and the next
+  build added them to out/renut_shader_dump (177 after two rounds; 61 more containers came from the image scan).
+  Both folders are game-derived and stay out of the repository.
+- `renut4`: the title screen, the menus and **gameplay** at 60 fps (Bumblebee in the first level), 0 draws dropped,
+  0 shaders missing, no error lines. A shader the game compiles in a later level is captured the same way; the
+  console package carries the library made from every capture (step 10).
