@@ -115,6 +115,12 @@ states, the constants at +0x400 (not +0x480), every field after them 128 bytes b
 Two of its exact edits were re-fitted to this base (d3d_native.h's FenceNoWrite / FenceRingBits block, port 435, moved
 -128 too; draw.h's own-declaration range 0x2F98 -> 0x2F18).
 
+The tool left six literals at Katamari's offsets, as it did in Hexic 2: the state getters of TessellationMode (0x28F8),
+ViewportEnable (0x28CC), HalfPixelOffset (0x2940) and LastPixel (0x2938), and the two Wrap words (0x28AC / 0x28B0).
+They were moved by hand, using hexic2-nx's values. tools/renut_getter_check.py (`--base 0x82000000`) compares every getter `case` with the game's own
+getter at 0x827087E8 and now reports 0 differences. tools/renut_unshifted_literals.py (MARK 'transformers') lists
+only the off:: constants (already Hexic's values), dirty-bit masks and other literals that are not offsets.
+
 ## First boots on the PC (2026-12-09, emulated GPU)
 
 - `boot1` (120 s, `--banjo_renderer=emulated --gpu_plugin=xenos`): no error lines; the XMedia intro movie

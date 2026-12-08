@@ -269,35 +269,36 @@ enum DrawField : u32 {
 // too: the fast draw kept the draw before's vertex layout for Culdcept Saga's board panels (FVF quads), which then drew
 // wrong or not at all on deko3d (found with a field-forcing bisection in Ryujinx: forcing kFieldDecl alone brought them
 // back).
-constexpr u32 kDeviceOwnDeclarationBegin = 0x2F98, kDeviceOwnDeclarationEnd = 0x2F98 + 52 + 15 * 12;
+constexpr u32 kDeviceOwnDeclarationBegin = 0x2F18, kDeviceOwnDeclarationEnd = 0x2F18 + 52 + 15 * 12;  // transformers-nx: -128
 constexpr u32 FieldOfOffset(u32 at) {
-  if (at < 0x480)
+  // transformers-nx (as hexic2-nx): every boundary 128 bytes below Katamari's (the constants at 0x400).
+  if (at < 0x400)
     return 0;
   if (at >= kDeviceOwnDeclarationBegin && at < kDeviceOwnDeclarationEnd)
     return kFieldDecl | kFieldTail;
-  if (at < 0x6F0)
+  if (at < 0x670)
     return kFieldFetch;
-  if (at < 0x780)
+  if (at < 0x700)
     return kFieldVertexFetch;
-  if (at < 0x2780)
+  if (at < 0x2700)
     return 0;  // the float constants: by group (m_Pending)
-  if (at < 0x2880)
+  if (at < 0x2800)
     return kFieldBools;
-  if (at < 0x28C0)
+  if (at < 0x2840)
     return kFieldDest;
-  if (at < 0x2968)
+  if (at < 0x28E8)
     return kFieldViewPackets;
-  if (at >= 0x29C0 && at < 0x29C4)
+  if (at >= 0x2940 && at < 0x2944)
     return kField29C0;
-  if (at < 0x2A80)
+  if (at < 0x2A00)
     return kFieldMisc;
   // Title update 3's CDevice (banjo-nx 2026-10-29): 4 bytes more from 0x2AC0 and 8 from 0x2E30 (the base's 0x2E2C),
   // the same from 0x3390 (d3d.h); the base's boundaries in the comments of DrawField moved with their fields.
-  if (at < 0x2DF8)  // katamari-nx: 0x2E04->0x2DF8
+  if (at < 0x2D78)  // katamari-nx: 0x2E04->0x2DF8 (transformers-nx: 0x2DF8->0x2D78)
     return kFieldUnread;
   if (at >= d3d::kDeviceOffsetVertexDeclaration && at < d3d::kDeviceOffsetVertexDeclaration + 4)
     return kFieldDecl;
-  if (at < 0x2EF8)  // katamari-nx: 0x2F08->0x2EF8
+  if (at < 0x2E78)  // katamari-nx: 0x2F08->0x2EF8 (transformers-nx: 0x2EF8->0x2E78)
     return kFieldPrivate;
   if (at < d3d::kDeviceOffsetIndexBuffer)
     return kFieldTail;
@@ -309,7 +310,7 @@ constexpr u32 FieldOfOffset(u32 at) {
     return kFieldStreams;
   if (at < d3d::kDeviceOffsetTextures + 4 * d3d::kTextureFetchSlots)
     return kFieldTexWords;
-  if (at < 0x317C)  // katamari-nx: 0x318C->0x317C
+  if (at < 0x30FC)  // katamari-nx: 0x318C->0x317C (transformers-nx: 0x317C->0x30FC)
     return kFieldTail;
   if (at < d3d::kDeviceOffsetPixelShader)
     return kFieldScissor;
@@ -351,8 +352,8 @@ struct alignas(64) ChainSeqCounter {
 };
 inline ChainSeqCounter g_chain_seq_counter;
 inline uint64_t NextChainSeq() { return ++g_chain_seq_counter.value; }
-constexpr u32 kChainHeadChunks = 30;
-constexpr u32 kChainTailBegin = 10112;
+constexpr u32 kChainHeadChunks = 28;  // transformers-nx (as hexic2-nx): the float constants at 0x700
+constexpr u32 kChainTailBegin = 9984;  // transformers-nx (as hexic2-nx): VertexShaderB at 0x2700
 // The chain chunk of a device byte outside the float constants.
 constexpr u32 ChainChunkOf(u32 device_offset) {
   return device_offset < kChainTailBegin ? device_offset / 64 : kChainHeadChunks + (device_offset - kChainTailBegin) / 64;

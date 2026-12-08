@@ -338,7 +338,7 @@ constexpr u32 kChainFirstFetchChunk = kFetchBegin / kChunkBytes;
 static_assert(kFetchBegin % kChunkBytes == 0 && kChainFirstFetchChunk + kFetchChunks == kChainHeadChunks &&
               kTailBegin == kChainTailBegin && kChainHeadChunks + kTailChunks <= 128);
 // banjo-nx (2026-10-26): as shifts (a loop over the chunks before): the fetch constants' up by 18, the tail's from 30.
-static_assert(kFetchChunks == 12 && kChainFirstFetchChunk == 18 && kChainHeadChunks == 30 &&
+static_assert(kFetchChunks == 12 && kChainFirstFetchChunk == 16 && kChainHeadChunks == 28 &&  // transformers-nx (as hexic2-nx): -128
               kChainHeadChunks + kPlainChunks - kFetchChunks <= 128);
 // sasrt-nx (2026-12-03): the plain chunks holding the vertex fetch constants 64-95 (render/draw.h kSasrtKickFetchFirst:
 // chunks 8-11), for NewOp's kick ranges.
@@ -1349,8 +1349,8 @@ size_t CopyState(HostCommandBuffer &buffer, const u8 *device, uint64_t plain_dir
 // defaults. A recording's first op keeps every chunk, so replaying it wrote those over the running device: 75 % of the
 // draws of the first mission had no targets and were dropped, without a word. Now: the words that differ from the device
 // at Begin are the recording's, the others come from the running device. Float constants are apart: vs_set, ps_set.
-constexpr u32 kInheritTailBegin = u32(offsetof(d3d::Device, m_Constants)) + 0x2300;  // 0x2780, after both float blocks
-static_assert(kInheritTailBegin == 0x2780);
+constexpr u32 kInheritTailBegin = u32(offsetof(d3d::Device, m_Constants)) + 0x2300;  // 0x2700, after both float blocks (transformers-nx: constants at 0x400, 128 below Katamari's)
+static_assert(kInheritTailBegin == 0x2700);  // transformers-nx: 0x2780->0x2700
 
 // blur-nx (2026-11-11, CPU batch 2): the words that differ from the device at Begin, 128 bytes (one set_words word) at a
 // time. The console race profile of the LTO+PGO build had this scan, inlined into NewOp, at about 5 % of a core on the

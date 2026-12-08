@@ -15,7 +15,7 @@ import re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'src', 'renut_engine', 'gpu')
 LIT = re.compile(r'\b0x([0-9A-Fa-f]{3,4})\b')
-MARK = 'hexic'
+MARK = 'transformers'
 # What a device access looks like.
 ACCESS = re.compile(r'(\.(?:W|F|H|B|Q|U32|SetW|SetF|SetH|SetB|SetQ|Dirty)\(|bits\(|bytes \+|d\.bytes|device\.|\bd\.|constexpr u32 k|constexpr u32 [A-Z]|LoadU32\(|StoreU32\(|\bkDeviceOffset|U32\()')
 
