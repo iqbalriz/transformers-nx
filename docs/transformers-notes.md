@@ -312,3 +312,41 @@ Three movies played by FFmpeg (WMV3: 311, 224 skipped by the test keys, 125 fram
 - **Ryujinx** (`emu_bulk1`, 600 s, the NRO with the 162 copies in place, the promotions and step 7's near-exact set;
   NRO 54.9 MB): title, menus, the first level's loading and gameplay (Bumblebee in the town, the HUD and minimap; the
   picture as before). 0 errors. Not a speed comparison (emulator runs are not compared).
+
+## Step 10: the package and the web installer (2026-12-09)
+
+**The console package** `..\builds\2026-12-09_0555_rc1` (tools/package_switch.ps1 -Name rc1): the everyday Switch NRO
+of emu_bulk1 (52.4 MB, md5 3b28b317..., commit 6cf91f80), transformers.toml (dist's renut_play.toml), configs/
+(renut.toml with the log and profilers, renut_play.toml, renut_ab.toml with 30 s halves and target 1 as the control),
+the ELF, the source snapshot, README.txt and PACKAGE_NOTES.txt (what to test, how to take a console profile). No game
+data inside; game_root/, update_root/ and dlc/ hold notes on what to put there. No prebuilt DKSH cache: the console
+compiles the variants on its first start.
+
+**The release NRO** (app/out/switch-release, 57.7 MB; no PGO, no LTO): `BANJO_RENUT_RELEASE_SHADERS=ON`. Of the 238
+shaders, 61 are containers in default.xex (the update applied) and 177 are the ones the game compiles at run time,
+which no game file holds. tools/renut_release_shaders.py --keep out/transformers_shader_records.json builds those 177
+into the NRO (3.3 MB raw), and the page makes deko3d_glsl.bin for the other 61. Ryujinx `emu_release1` (with the
+tools' copy of that file beside it): to gameplay, 0 errors, every shader found.
+
+**The installer** (../transformers-nx-installer, its own git repository, commit 5c76e9a, not pushed): a copy of
+renut-ultimate\installer with kanelynch-nx-installer's fixes and this game's game.json (tools/make_release.py with
+the records' nro_shaders and the emulator's pipeline list: 2,999 pipelines, 1,063 stage variants). Decisions:
+- Movies: H.265 in their ASF files, fraction 0.35, a keyframe every 120 frames, ZXC-packed when re-encoded; unticked,
+  the WMV originals are kept as they are ("asis": ZXC packed them to 99 %, so it saves nothing).
+- Sound: kept as XMA (197 MB, about 4 % of the disc; .xmop would save little).
+- TRANS.DAT: LZ4, 1,889 to 1,412 MB (74.7 %).
+- default.xexp in "asis" (a game folder that has the update's file in it, as this PC's does, otherwise trips
+  check_zip.py's "unpacked too" check).
+- The icon: plain text (the user's cover art can replace it).
+
+Checked: test/full_node.mjs on the game folder, the title update package and the DLC package (31 s; 4.40 GB zip, 61
+shaders, 1,296 variants, the files packed 2,080 to 1,588 MB); test/check_zip.py OK (1,637 entries, CRCs, the release
+files, the title update, TRANS.DAT's 7,555 blocks equal). The zip's own folder in Ryujinx (`emu_installer1`, through a
+junction in place of the SD folder, put back after): the page's DKSH cache read (1,296 variants; 27 compiled at run
+time in 420 s), the page's deko3d_glsl.bin (61 shaders) and the NRO's 177, TRANS.DAT.lz4b and the folder index read;
+into gameplay, 0 errors. Not run: the page in a browser end to end (WebCodecs' H.265).
+
+**H.265 movies** (`emu_hevc1`): a test game folder of hard links (../game_hevc) with FMV/USA/Activision_Logo.wmv
+replaced by tools/hevc_movie.py's H.265 copy (NVENC; 5.5 to 2.1 MB). The game plays FMV/USA's movies with the
+console language English. 311 of 311 frames decoded by nxvideo (software in Ryujinx, 28 ms a frame emulated), then
+the WMV3 movies by FFmpeg; 0 errors. NVDEC on the console is not tested.

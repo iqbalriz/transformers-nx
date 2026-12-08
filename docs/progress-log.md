@@ -36,3 +36,6 @@ One line per step, newest last. Times are local (the PC's clock).
   emu_profile1 (Ryujinx) and pcprof1 (PC) profiles, 166 machine copies listed, codegen + one post_codegen (also the 84
   indirect promotions); verify_bulk2 (900 s) found one copy (sub_82227838, a NaN sign stored) and it was kept out: 162
   copies. Step 7: near-exact #1, #2, #17, #5, #42 on in the Switch build; emu_bulk1 to gameplay, 0 errors.
+- 2026-12-09 06:xx: step 10: the rc1 console package (builds/2026-12-09_0555_rc1); the release NRO (177 run-time
+  shaders built in); transformers-nx-installer (commit 5c76e9a, not pushed): Node build and check_zip OK, the zip's
+  folder in Ryujinx to gameplay; an H.265 test movie decoded by nxvideo in Ryujinx.
