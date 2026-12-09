@@ -718,3 +718,21 @@ them, 12,936 run as they came (82888120's), 0 targets changed while held (emu_st
 check's own false alarm, a flushed strip's clear before the same target's next strip, fixed in the check), 0 errors.
 Colour hand-overs 2,056 to 3,037 in 10 s, strip copies ("part into its size") 3,975 to 927, depth hand-overs 1,028
 to 1,518. The picture as before (no seam at rows 320 or 608).
+
+## The twelfth console run: the tiled strips measured (2026-12-10, on the user's word)
+
+out/console_runs/console_run12: the release NRO of 26270032 (136991f9...), run 11's toml with `banjo_renut_ab_target =
+452` (the strips held, and not, in alternate 4 s halves), handheld, 12 minutes. renut_014.log: 0 error lines; 185,182
+strips held, 53,961 whole resolves made of them, 23,298 run as they came, 0 targets changed while held.
+
+| half (50 gameplay windows) | fps | GPU ms a frame | seconds |
+|---|---|---|---|
+| strips held | 54.87 | 17.24 | 248 |
+| off (each strip copied) | 53.47 | 18.24 | 252 |
+
+-1.0 ms of GPU a frame, +1.4 fps (the whole run's GPU profile by half: 13.22 against 13.87 ms). The captured frame
+(19.97 ms; resolves 3.32 ms in run 11's, 2.19 ms here): 82887DB0's and 82887E50's whole resolves 3.4 and 4.0 us (left
+in the image, against ~0.93 ms of strips); the depth's whole resolve is drawn (362 us, about what its three strips
+cost): its words are read ("depth hand-over not taken: words true"), so the depth hand-over cannot take it. 82888120's
+overlapping mid-frame strips stay copies (146 + 125 + 46 us). Against run 10 (before both fixes, 24.16 ms captured):
+the level textures and the strips together, about 6 ms of GPU a frame in gameplay.
