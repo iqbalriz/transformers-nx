@@ -506,3 +506,19 @@ marks); the card's toml put back (matched). logs: out/console_runs/console_run6/
   timestamp marks is a point the GPU's work is timed at; with 64 of them in the pyramid alone, the small spans may be
   partly the marks' own cost. The players' toml has renut_gpu_profile = 0.0 and the 10 s fps line prints without it,
   so a run with the card's own toml measures what players get. Not run yet.
+
+## The seventh console run: what players get (2026-12-09, `console_run7`, on the user's word)
+
+The card's own toml (console_run1/card_transformers.toml: every diagnostic off) with only the menu script and the
+log on, for the 10 s line (console_profile7.toml); the card's toml put back after (matched). Gameplay **38-41 fps,
+GPU 24-26 ms a frame**, render thread 9-17 ms: the same as the profiled runs 4-6, so the timestamp marks were not
+inflating the GPU's time. The release build with the Unlocks Pack runs gameplay at about 40 fps at handheld clocks
+(the menus at 60), and the GPU is the limit.
+
+What the bloom pyramid is, from runs 5-7: texture 82888080's levels 0-4 (640x704 down to 40x44); each of its 16
+rounds a frame is a whole clear of the 320x352 target (host image R16G16B16A16_UNORM, its own size: BuildTarget), a
+draw of the level's rectangle (about 20,000 pixels on average) and a resolve of that part into the level, which
+emits no GPU command (the trace's round is `T13:0 Cc D`). A clear takes about 155 us and a draw about 220 us on the
+console, several times what their pixels and memory need; why is not known yet. The whole clear of each round is
+written over or never read within the round (the draw covers its rectangle opaquely, the resolve copies only that
+rectangle), but proving that for the target's later readers is a renderer change of its own.
