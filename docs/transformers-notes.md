@@ -467,3 +467,24 @@ Ryujinx gives no GPU times (its profile reads 0 ms), but `emu_gpushaders1` (banj
 - Prepared, not run: out/console_runs/console_run5/console_profile5.toml, console_run4's toml with
   banjo_renut_diag_gpu_shaders and renut_gpu_profile_counters (each pass split by pixel shader, with its pixel
   shader invocations a frame). It needs the user's word.
+
+## The fifth console run: the GPU profile by shader (2026-12-09, `console_run5`, on the user's word)
+
+console_run4's NRO and toml with banjo_renut_diag_gpu_shaders and renut_gpu_profile_counters; the same 12 minutes,
+handheld clocks, no crash; the card's toml put back (matched). Gameplay 38-51 fps, GPU 19-25 ms a frame. A typical
+10 s window of gameplay (pixels shaded a frame in brackets):
+- **resolves 4.6-4.7 ms** [5.1 M] and **the bloom pyramid's draws (PS 407FB5BAE8EA547D, 16 a frame) 3.5 ms
+  [0.317 M]**: together about 8.2 ms, the same total as console_run4's 320x352 pass plus resolves. The 16 draws are
+  small (about 20,000 pixels each: the rectangle of mip level 0-4 of texture 82888080, after a clear of the whole
+  320x352 target) and their resolves copy part of the target into that level ("drawn at once: part of the target
+  into another size", banjo_deko3d_color_handover). By pixels that is well under 1 ms of work; the rest is waiting
+  of some kind. Ryujinx's command trace shows no barriers between the rounds (`T12:0 Cc D` repeated), so it is not
+  the barriers this log counts. Which step of a round waits needs one frame's timestamps on the console.
+- PS A4F8FD7096E6C6EC (the Unlocks Pack's) 2.6-3.7 ms [0.81-0.91 M]: about 2.8 ns a pixel, cheaper per pixel than
+  the base game's PS 3C6E4062CED975C3 (5.6 ns); it costs because the pack's model covers most of the screen. Real
+  work: nothing picture-identical to take out of it.
+- The post-process PS 0E67753852849788 1.0 ms [0.92 M], the 640x704 pass 0.8-0.9 ms, depth resolves 0.6 ms, the
+  shadow map (640x2048, 434 draws, no pixel shader) 0.6 ms.
+Prepared, not run: out/console_runs/console_run6/console_profile6.toml (console_run4's toml with
+deadpool_frame_diag_at_s = 420: one gameplay frame's GPU time by pass and shader, its deko3d command trace and every
+draw and resolve, in logs/frame_diag_<time>.log).
