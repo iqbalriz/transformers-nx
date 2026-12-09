@@ -53,3 +53,6 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-09 17:3x-17:4x: console_run3 at the user's word, the fixed release NRO: gameplay 17-37 fps to 50-60 fps at
   handheld clocks, render thread 27-60 ms to 9-18 ms a frame, the GPU now the limit. No crash. Card toml restored; the
   fixed release NRO left on the card.
+- 2026-12-09 18:xx: the Unlocks Pack's 29 shaders (no host shader, up to 100,000 draws skipped every 10 s on the
+  console) added to the dump (267) and built into the NRO (206); Ryujinx with the pack: 0 draws not drawn, 0 errors.
+  Installer release files remade with the new NRO and the pack's pipelines.

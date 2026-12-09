@@ -416,3 +416,22 @@ release NRO stays on the card. No crash. Renut's 10 s lines, gameplay, console_r
 - Fetch copies made: 15-21 GB to 1.0-1.2 GB every 10 s.
 - The overlay showed the GPU at 99 % in gameplay: the GPU is now the limit, not the render thread.
 Logs: out/console_runs/console_run3 (renut_005.log, rex_profile.log, screenshots).
+
+## The Unlocks Pack's shaders (2026-12-09, `emu_dlcshaders1`)
+
+Console run 3's log, and every Ryujinx run with the Unlocks Pack, showed "DRAWS NOT DRAWN ... no host shader"
+(30,000-100,000 every 10 s on the console, about 50 a frame): the pack makes 29 shaders (13 vertex, 16 pixel) that
+the PC runs without it never made, so the shader library had no translation for them and their draws were skipped
+(parts of the picture missing). Renut captured them on the emulator SD (`shader_capture/`, the 29 hashes in the log).
+
+- Added to out/renut_shader_dump (238 to 267) and to out/transformers_shader_records.json as a second
+  "nro_shaders" list (none of them is in a game file: they are built into the NRO, 177 to 206).
+- PC table regenerated (app/out/pc/renut_gpu/shader_cache.cpp removed, then tools/build_pc.bat), then
+  tools/switch_shaders.ps1 (267 compiled, 0 failed), tools/renut_release_shaders.py --keep, both Switch builds.
+- emu_dlcshaders1 (emu_census1's toml, the pack in dlc/): **0 draws not drawn, 0 shaders missing, 0 error lines**;
+  draws per 10 s back at the level of runs without the pack; the same scenes at 46-60 fps in gameplay.
+- The installer's release files remade with the new release NRO and the emulator SD's pipeline list (it now holds
+  the pack's pipelines: out/pipeline_list_emu_dlc.bin, 692,604 to 828,598 bytes).
+
+A player whose game makes a shader that none of these runs made still has it captured to `shader_capture/`; the
+console has not run this build yet.
