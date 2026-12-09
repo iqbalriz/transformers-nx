@@ -741,3 +741,15 @@ the level textures and the strips together, about 6 ms of GPU a frame in gamepla
 the release-shaders build of 26270032: the level textures and the tiled strips) and manifest.json its hash.
 test/full_node.mjs with the title update and the DLC (61 shaders, 1,467 variants) and test/check_zip.py OK (the shader
 files the reference build's). The card still holds the older installer NRO (8d985e9d...).
+
+## After run 12: what is left (2026-12-10)
+
+Run 12's 10 s windows in gameplay: 54.6 fps, GPU 17.24 ms a frame, render thread busy 13.8 ms (99th 18.1), so the GPU
+is still the limit, ~1.3 ms above 60 fps in the heavier scenes. Its captured frame by shader (time, ns a pixel):
+A4F8FD70 3.3 ms 4.4, 8FA78E49 2.4 ms 4.9 (the model shaders: ~120 ALU ops, 4 DXT fetches, two blended RGBA8
+targets: about 2-3 ns a pixel on paper, no outlier like the pyramid's), the composite 1.4 ms 1.5, the pyramid's 16
+rounds 0.9 ms (fixed cost a round, ~56 us), the shadow pass 0.8 ms 1.75. Resolves 2.19 ms: the scene depth's whole
+resolve 362 us (drawn: its 24_8 words are read, which the depth hand-over cannot keep) and 82888120's overlapping
+mid-frame strips 317 us (the target is drawn after: a copy either way). No further exact GPU saving found; what is
+left changes the picture (dynamic resolution, banjo_renut_dynamic_gpu_ms, off for this game; MSAA stays the player's
+1) or is CPU work (PGO and LTO, step 9: the user's word).
