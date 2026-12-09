@@ -6032,7 +6032,14 @@ void BindingWords(const TextureBinding &binding, const TextureFetch &fetch, u32 
   }
   exponent = std::max(-32, std::min(31, exponent));
   index |= u32(exponent & 63) << 20;
-  sampler = SamplerWord(SamplerSlotLocked(fetch, binding.lod_scale));
+  if (binding.level_view) [[unlikely]] {
+    // transformers-nx (2026-12-09, transformers_renut_level_textures): the guest level is the texture's level 0.
+    TextureFetch level_fetch = fetch;
+    level_fetch.dword[4] &= ~(0xFFu << 2);
+    sampler = SamplerWord(SamplerSlotLocked(level_fetch, binding.lod_scale));
+  } else {
+    sampler = SamplerWord(SamplerSlotLocked(fetch, binding.lod_scale));
+  }
   if (IsDeko3D())
     sampler |= sign_flags;  // sasrt-nx: below the sampler id's bit 20
 }
@@ -24522,6 +24529,16 @@ static void ResolveTargetsLockedImpl(const u32 *targets, u32 flags, const ClearR
     return src.x2 > src.x1 && src.y2 > src.y1;
   };
 
+  // transformers-nx (2026-12-09, transformers_renut_level_textures): a colour resolve into level 1-15 of a 2D texture
+  // goes into that level's own texture (render/textures.cpp), as a level-0 resolve of it.
+  HostTexture *level_dest = nullptr;
+  if (surface && dest_texture_va && !surface->depth && dest_level > 0 && dest_slice == 0 &&
+      ResolveLevelTexturesOn()) [[unlikely]] {
+    level_dest = GetResolveLevelTextureLocked(dest_texture_va, dest_level, surface->format, surface->scale, dest_format);
+    if (level_dest)
+      dest_level = 0;
+  }
+
   if (surface && dest_texture_va) {
     if (surface->depth) {
       HostTexture *dest =
@@ -24645,7 +24662,7 @@ static void ResolveTargetsLockedImpl(const u32 *targets, u32 flags, const ClearR
           dest->resolve_signature = 0;
         }
       }
-    } else if (HostTexture *dest = hb_rs.Time([&] {
+    } else if (HostTexture *dest = level_dest ? level_dest : hb_rs.Time([&] {
                  return GetResolveTextureLocked(dest_texture_va, surface->format, surface->scale, dest_format,
                                                 ResolveCoverPixels(surface, source_rect));  // port 76 (212)
                })) {
@@ -24768,8 +24785,9 @@ static void ResolveTargetsLockedImpl(const u32 *targets, u32 flags, const ClearR
         uint32_t copy_x = host_x, copy_y = host_y;
         bool copy_none = false;
         HostSurface::RrEntry *rr_entry = nullptr;
+        // transformers-nx: not a level texture (its records are by the destination's address, which its levels share).
         const bool rr_kind = !multisampled && !grid_alias && exp_bias == 0 && slice == 0 && z == 0 && dest_level == 0 &&
-                             !dest->extra_levels && !surface->sasrt_fixed16 && SsasrResolveDirtyOn();
+                             !dest->extra_levels && !surface->sasrt_fixed16 && SsasrResolveDirtyOn() && !level_dest;
         if (rr_kind) {
           for (HostSurface::RrEntry &e : surface->rr)
             if (e.dest_va == dest_texture_va)

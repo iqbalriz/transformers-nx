@@ -635,3 +635,26 @@ smaller levels the console uses: not the Xbox 360's glow, though nothing looks b
 resolve into that level (a framebuffer over a one-level view; converting where the formats differ). The pyramid would
 then read small levels (expected: most of its ~5.7 ms back), the bloom would match the console's, and "Game" would
 lose its corner copies.
+
+## The fix: level textures (2026-12-09, `transformers_renut_level_textures`, on the user's word)
+
+The user chose the console's picture. render/textures.cpp: a colour resolve into level 1-15 of a plain 2D texture
+goes into that level's own one-level texture (GetResolveLevelTextureLocked: the level's size, the resolve's format,
+kept per texture and level, made again only when the format, scale or the level-0 texture's base or size changes).
+render/draw.cpp's resolve then treats it as a level-0 resolve (dest_level 0), so every path a level-0 resolve has
+applies (the drawn copy, the skip of an unchanged source; not ssasr_resolve_dirty_rect, whose records are by the
+destination's address, shared by its levels). BindTextureLocked: a fetch whose mip range is exactly that level
+(MinMipLevel == N > 0; MaxMipLevel N or the base map only) binds it, and BindingWords gives its sampler the range as
+level 0 (TextureBinding::level_view). A level never resolved, a fetch over several levels, depth, stacked and
+bordered textures: as before. Key on by default; false is the old behaviour; in-run A/B 451.
+
+**Ryujinx emu_pyramid2** (the "High" default, emu_pyramid1's toml): 7 level textures made once each (82887DB0
+levels 1-4 at 640x352 .. 80x44, 82888080 levels 1-3 at 320x352 .. 80x88, format 11), 56,767 binds of them, no "kept
+in format ... not drawn" line, 0 error lines; the title, menus, loading screen and gameplay as before (contact
+sheets), the glow now built from the blurred levels.
+
+**Ryujinx emu_levels_game** (`renut_post_process_precision = "Game"`, out/emu_tomls/emu_levels_game.toml): the same
+7 level textures in format 20, 57,005 binds, 0 error lines, and no corner copies in any gameplay frame (they showed in
+every one before: emu_switch2, ppgame1, console_run10). out/base-handoff.md 1 is fixed by this key. "Game" stays a
+user's decision (the console's 8 bits, with its faint steps in the glow, against "High"). Not yet measured on the
+console: the pyramid's spans with the fix need a console run (the user's word).
