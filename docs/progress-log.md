@@ -50,3 +50,6 @@ One line per step, newest last. Times are local (the PC's clock).
   the Unlocks Pack causes it (emu_dlc1). transformers_renut_diag_fetch_copy_census found four 1.25 MB rings through
   fetch 94; transformers_renut_fetch_contained reuses a copy's inside: Ryujinx 14-24 to 29-46 fps with the DLC.
   Installer release NRO replaced (e25955c). Card restored. Console measurement of the fix waits for the user's word.
+- 2026-12-09 17:3x-17:4x: console_run3 at the user's word, the fixed release NRO: gameplay 17-37 fps to 50-60 fps at
+  handheld clocks, render thread 27-60 ms to 9-18 ms a frame, the GPU now the limit. No crash. Card toml restored; the
+  fixed release NRO left on the card.

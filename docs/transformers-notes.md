@@ -405,3 +405,14 @@ range inside. Ryujinx with the Unlocks Pack (emu_contained1 vs emu_census1, same
 (31 both). The captures look right (particles, smoke, the HUD). Both NROs rebuilt; the installer's release NRO
 replaced (its commit e25955c). The emulator's SD keeps the Unlocks Pack in dlc/ from now on, as a player's has it.
 Not measured on the console yet.
+
+## The third console run: the fix on the console (2026-12-09, `console_run3`, on the user's word)
+
+The release NRO with transformers_renut_fetch_contained (the installer's, e25955c), the Unlocks Pack installed,
+console_run1's toml, the same 12 minutes; handheld clocks. The card's toml saved and put back (hash matched); the new
+release NRO stays on the card. No crash. Renut's 10 s lines, gameplay, console_run2 (no fix) to console_run3:
+- **Game frames: 17-37 fps to 50-60 fps** (menus 60 fps in both).
+- Render thread busy: 27-60 ms a frame to 9-18 ms.
+- Fetch copies made: 15-21 GB to 1.0-1.2 GB every 10 s.
+- The overlay showed the GPU at 99 % in gameplay: the GPU is now the limit, not the render thread.
+Logs: out/console_runs/console_run3 (renut_005.log, rex_profile.log, screenshots).
