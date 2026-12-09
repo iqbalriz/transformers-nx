@@ -658,3 +658,23 @@ sheets), the glow now built from the blurred levels.
 every one before: emu_switch2, ppgame1, console_run10). out/base-handoff.md 1 is fixed by this key. "Game" stays a
 user's decision (the console's 8 bits, with its faint steps in the glow, against "High"). Not yet measured on the
 console: the pyramid's spans with the fix need a console run (the user's word).
+
+## The eleventh console run: the level textures measured (2026-12-09, on the user's word)
+
+out/console_runs/console_run11: the release NRO of 4a9cfbc3 (607baa74...), console_run8's toml (frame diagnostic at
+420 s, span timeline, counters) with `banjo_renut_ab_target = 451` and `banjo_renut_ab_s = 4`: the level textures on
+and off in alternate halves of one run, handheld clocks (GPU 460.8 MHz), 12 minutes. renut_013.log: 0 error lines, 7
+level textures made, the same as in Ryujinx.
+
+The 50 gameplay windows (both halves over 500 draws a frame), weighted by their seconds:
+
+| half | fps | GPU ms a frame | seconds |
+|---|---|---|---|
+| level textures on | 52.83 | 18.34 | 248 |
+| off (as before) | 44.54 | 22.66 | 252 |
+
++8.3 fps and -4.3 ms of GPU a frame. The whole run's GPU profile by half: on 13.90 ms, off 16.82 ms. The captured
+frame (an "on" half, 21.75 ms against run 10's 24.16 ms, another moment of play): the pyramid's 320x352 rounds 4.04 ms
+to 1.13 ms (17 draws), its 640x704 round 1.16 to 0.75 ms, resolves 4.79 to 3.32 ms. Gameplay is still under 60 fps in
+the heavier scenes (the 1280x704 scene draws, ~11.9 ms, are now the largest part); the installer's release NRO does
+not have the fix yet.
