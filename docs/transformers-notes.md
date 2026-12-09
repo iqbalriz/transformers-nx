@@ -522,3 +522,20 @@ emits no GPU command (the trace's round is `T13:0 Cc D`). A clear takes about 15
 console, several times what their pixels and memory need; why is not known yet. The whole clear of each round is
 written over or never read within the round (the draw covers its rectangle opaquely, the resolve copies only that
 rectangle), but proving that for the target's later readers is a renderer change of its own.
+
+## The eighth console run: the bloom pyramid round by round (2026-12-09, `console_run8`, on the user's word)
+
+The release NRO with the frame diagnostic's section 6 (716ee174: every timestamp span in order, with its pixel shader
+invocations) and console_run6's toml with renut_gpu_profile_counters; the installer's release NRO and the card's toml
+put back after (both matched). The frame: 41.2 fps, GPU 23.9 ms. Each round of the pyramid (PS 407FB5BAE8EA547D):
+- the resolve: about 2 us (no copy: the colour hand-over gives the target's image to the level at the next whole
+  clear, and the target takes another);
+- the draw: 56,320 pixels 598-740 us, 28,160 pixels 215-287 us, 14,080 pixels 230-497 us, 7,040 pixels 32-103 us:
+  about 10 ns a pixel (5-35), where the game's other full-screen shaders take 0.7-3.9 ns (PS 2199DED1E58E58DA 1.8,
+  F74829C78136ABCF 0.7, FFE9DDE80F62C79C 3.9 with 13 taps to this one's 7);
+- "the clear after": no pixels, 2-390 us: the tail of the draw before it, still running when the clear's timestamp
+  is written.
+So the pyramid's cost is its draws, at several times the cost per tap of the game's other blur (FFE9DDE8). Its taps
+sample the image the round before rendered (handed over); whether that is what costs is the next run's question:
+out/console_runs/console_run9/console_profile9.toml (A/B 73: the colour hand-over off every other 4 s; the same
+texels either way).
