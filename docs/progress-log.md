@@ -46,3 +46,7 @@ One line per step, newest last. Times are local (the PC's clock).
   fixed in sdk/src/kernel/xam/xam_enum.cpp, base handoff 4). Run 2 with the fix: 12 minutes into the first level, no
   crash; menus 60 fps, gameplay ~20-27 fps at handheld clocks, the render thread the limit (memcpy in
   FlushVertexFillsLocked's copy fills). Installer release NRO replaced (installer commit 1198cf6). Card toml restored.
+- 2026-12-09 16:2x-17:1x: console_run2 at the user's word (everyday NRO): fetch copies ~18 GB every 10 s. Ryujinx:
+  the Unlocks Pack causes it (emu_dlc1). transformers_renut_diag_fetch_copy_census found four 1.25 MB rings through
+  fetch 94; transformers_renut_fetch_contained reuses a copy's inside: Ryujinx 14-24 to 29-46 fps with the DLC.
+  Installer release NRO replaced (e25955c). Card restored. Console measurement of the fix waits for the user's word.

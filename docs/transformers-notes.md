@@ -378,3 +378,30 @@ frame_cap 60.
   (app/out/switch) on the console, a run at the user's word.
 - 0 emulated reads a second (unlike Kane & Lynch).
 Logs: out/console_runs/console_run1 (run 1's crash log and renut_002.log; r2/rex_profile.log; screenshots).
+
+## The second console run and the Unlocks Pack's fetch copies (2026-12-09, `console_run2`, on the user's word)
+
+The everyday NRO (app/out/switch: the renderer's counters) in place of the release one, console_run1's toml; the
+card's NRO and transformers.toml saved first and put back after (hashes matched). Same picture as run 2: menus 60 fps,
+gameplay ~20 fps at handheld clocks. Renut's 10 s line: **"fetch copies made" 16-21 GB every 10 s** in gameplay, about
+80 MB a frame: the render thread's memcpy (FlushVertexFillsLocked's copy fills).
+
+**The cause is the DLC, not the console.** Every Ryujinx run from the dev folder (no DLC) copied 1-2.3 GB every 10 s;
+emu_installer1 (the installer's folder, the Unlocks Pack in dlc/) copied 12-24 GB. emu_dlc1 (the dev folder with only
+the Unlocks Pack added): 13-18 GB, and a third of the draws. The installer's shader numbers (deko3d_glsl.bin's table)
+match this build's for every shader compared.
+
+**Which buffers** (transformers_renut_diag_fetch_copy_census, new, off by default; emu_census1): fetch constant 94,
+buffers of 1.2-1.3 MB in four guest regions 1.25 MB apart (0x06E8xxxx, 0x06FCxxxx, 0x0710xxxx, 0x0724xxxx), each
+copied 50-96 times every 10 s from a start that moves forward and an end that stays: four rings, each draw's fetch
+constant from its write position to the ring's end, and the renderer copied all of it for every draw.
+
+**Fix: transformers_renut_fetch_contained** (on; render/draw.cpp). A fetch buffer of 64 KB or more that lies inside a
+copy an earlier draw queued in the same upload chunk since the last kick is read there, at its offset (a 16-byte
+multiple), and not copied again. All copies of a kick interval read guest memory at the same flush, so the bytes are
+the ones a copy of its own would hold. The exact-match reuse (FetchCopyHeld) was there already; this extends it to a
+range inside. Ryujinx with the Unlocks Pack (emu_contained1 vs emu_census1, same toml): fetch copies 13-18 GB to
+0.4-0.9 GB every 10 s; gameplay 14-24 fps to 29-46 fps; render thread 40-72 ms to 20-40 ms a frame; errors unchanged
+(31 both). The captures look right (particles, smoke, the HUD). Both NROs rebuilt; the installer's release NRO
+replaced (its commit e25955c). The emulator's SD keeps the Unlocks Pack in dlc/ from now on, as a player's has it.
+Not measured on the console yet.

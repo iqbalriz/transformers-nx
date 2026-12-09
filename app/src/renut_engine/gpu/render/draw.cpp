@@ -1289,6 +1289,44 @@ FetchCopy &FetchCopyFor(const u8 *src, u32 size) {
   return g_fetch_copies[(key * 0x9E3779B97F4A7C15ull) >> (64 - kFetchCopyBits)];
 }
 
+// transformers-nx (2026-12-09, transformers_renut_fetch_contained): a fetch buffer that lies inside a copy an earlier
+// draw queued in the same upload chunk since the last flush is read there, at its offset, and not copied again. Every
+// copy of the interval reads guest memory at the same flush, so the bytes are the ones a copy of its own would hold.
+// Transformers with its Unlocks Pack draws from four 1.25 MB rings through fetch 94, each draw's fetch constant from
+// its write position to the ring's end: the console copied ~18 GB every 10 s (the render thread's memcpy, ~20 fps).
+// Only for copies of 64 KB or more, and at a 16-byte multiple from the earlier copy's start (the GLSL's aw4 reads).
+struct FetchSpan {
+  const u8 *src = nullptr;
+  u32 size = 0;
+  uint64_t generation = 0;
+  const plume::RenderBuffer *buffer = nullptr;
+  u32 offset = 0;
+};
+constexpr u32 kFetchSpans = 16;
+constexpr u32 kFetchSpanMinBytes = 64u << 10;
+FetchSpan g_fetch_spans[kFetchSpans];
+u32 g_fetch_span_next = 0;
+uint64_t g_fetch_contained_copies = 0, g_fetch_contained_bytes = 0;  // for the 10 s line
+
+bool FetchSpanHolds(const u8 *src, u32 size, const plume::RenderBuffer *chunk, u32 &offset) {
+  if (size < kFetchSpanMinBytes || !src || !chunk)
+    return false;
+  for (const FetchSpan &s : g_fetch_spans) {
+    if (s.generation != g_fetch_copy_generation || s.buffer != chunk || src < s.src || src + size > s.src + s.size ||
+        ((src - s.src) & 15) != 0)
+      continue;
+    offset = s.offset + u32(src - s.src);
+    return true;
+  }
+  return false;
+}
+
+void NoteFetchSpan(const u8 *src, u32 size, const plume::RenderBuffer *chunk, u32 offset) {
+  if (size < kFetchSpanMinBytes || !src || !chunk)
+    return;
+  g_fetch_spans[g_fetch_span_next++ % kFetchSpans] = {src, size, g_fetch_copy_generation, chunk, offset};
+}
+
 // Streams queued in g_stream_fills since the last flush. The fills all read
 // guest memory at the flush, so a later draw that reads the same guest
 // vertices through the same host layout draws from the upload already queued.
@@ -9285,6 +9323,52 @@ REXCVAR_DEFINE_BOOL(renut_fetch_lead_bytes, true, "Renut",
                     "particle trails). false: the buffer alone, as before")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
+// transformers-nx (2026-12-09, the console's 18 GB of fetch copies every 10 s with the Unlocks Pack installed): which
+// buffers they are. Every 10 s, the ten (guest address, size, fetch index) keys with the most bytes copied at the kicks.
+REXCVAR_DEFINE_BOOL(transformers_renut_fetch_contained, true, "Transformers/Renut",
+                    "A vertex fetch buffer of 64 KB or more inside a copy an earlier draw queued in the same upload "
+                    "chunk since the last kick is read there and not copied again (the same bytes: every copy of the "
+                    "interval reads guest memory at the kick). false: only a copy of the same address and size is reused")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(transformers_renut_diag_fetch_copy_census, false, "Transformers/Diagnostics",
+                    "Every 10 s: the vertex fetch buffers copied for the draws (UploadVertexFetchData's queued copies), "
+                    "the ten with the most bytes: guest address, size, fetch index, copies and MB")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
+namespace {
+void CensusFetchCopy(const u8 *src, u32 size, u32 index) {
+  static const bool on = REXCVAR_GET(transformers_renut_diag_fetch_copy_census);
+  if (!on) [[likely]]
+    return;
+  struct Entry {
+    uint64_t copies = 0, bytes = 0;
+  };
+  static std::map<std::tuple<u32, u32, u32>, Entry> entries;
+  static auto last = std::chrono::steady_clock::now();
+  const u32 guest = u32(src - detail::GuestPhysicalBase());
+  Entry &e = entries[{guest, size, index}];
+  ++e.copies;
+  e.bytes += size;
+  const auto now = std::chrono::steady_clock::now();
+  if (now - last < std::chrono::seconds(10))
+    return;
+  last = now;
+  std::vector<std::pair<std::tuple<u32, u32, u32>, Entry>> top(entries.begin(), entries.end());
+  uint64_t total = 0;
+  for (const auto &t : top)
+    total += t.second.bytes;
+  std::sort(top.begin(), top.end(), [](const auto &a, const auto &b) { return a.second.bytes > b.second.bytes; });
+  std::string text;
+  for (size_t i = 0; i < top.size() && i < 10; ++i) {
+    const auto &[g, sz, ix] = top[i].first;
+    text += fmt::format("; {:08X} size {} fetch {}: {} copies, {:.1f} MB", g, sz, ix, top[i].second.copies,
+                        double(top[i].second.bytes) / 1048576.0);
+  }
+  RGPU_INFO("[fetch census] 10 s: {:.1f} MB in {} buffers{}", double(total) / 1048576.0, top.size(), text);
+  entries.clear();
+}
+}  // namespace
+
 UploadAllocation UploadVertexFetchData(const GuestDevice &device, const DrawCall &call, u32 mask,
                                        SharedConstants &sc) {
   struct Copy {
@@ -9426,6 +9510,8 @@ UploadAllocation UploadVertexFetchData(const GuestDevice &device, const DrawCall
   // again then gave the reused stream the other buffer's offset (two streams of a draw with one slot, the other's bytes
   // decoded as positions: mk9-nx's huge flat triangles on the Switch, where host pointers collide differently).
   u32 reused_offset[32] = {};
+  bool contained[32] = {};  // transformers-nx (2026-12-09): reused from inside an earlier copy (FetchSpanHolds)
+  static const bool contained_on = REXCVAR_GET(transformers_renut_fetch_contained);
   u32 needed = total;
   const plume::RenderBuffer *chunk = shared ? Video::UploadsLocked().CurrentBuffer() : nullptr;
   if (shared && chunk) {
@@ -9437,6 +9523,8 @@ UploadAllocation UploadVertexFetchData(const GuestDevice &device, const DrawCall
         FetchCopy &known = FetchCopyFor(c.src, c.size);
         reused[i] = FetchCopyHeld(known, c.src, c.size, chunk);
         reused_offset[i] = known.offset;
+        if (!reused[i] && contained_on && FetchSpanHolds(c.src, c.size, chunk, reused_offset[i]))
+          reused[i] = contained[i] = true;
       }
       if (!reused[i])
         needed += (c.size + 15u) & ~15u;
@@ -9459,6 +9547,10 @@ UploadAllocation UploadVertexFetchData(const GuestDevice &device, const DrawCall
     if (reused[i]) {
       // Queued in this chunk by an earlier draw: read there, no room here.
       sc.vertex_fetch_slots[c.index] = (reused_offset[i] + c.lead) | c.endian;  // port 56: as found; 406: the lead
+      if (contained[i]) {  // transformers-nx (2026-12-09)
+        ++g_fetch_contained_copies;
+        g_fetch_contained_bytes += c.size;
+      }
       continue;
     }
     if (c.size && !c.exported) {
@@ -9470,11 +9562,15 @@ UploadAllocation UploadVertexFetchData(const GuestDevice &device, const DrawCall
           at = known.offset;
         } else {
           g_copy_fills.push_back({c.src, dst, c.size});
+          CensusFetchCopy(c.src, c.size, c.index);  // transformers-nx (2026-12-09)
+          if (contained_on)
+            NoteFetchSpan(c.src, c.size, alloc.ref.ref, at);  // transformers-nx (2026-12-09)
           known = {c.src, c.size, g_fetch_copy_generation, alloc.ref.ref, at, g_flush_serial + 1, UploadRing::Resets(),
                    0, dst};
         }
       } else {
         g_copy_fills.push_back({c.src, dst, c.size});
+        CensusFetchCopy(c.src, c.size, c.index);  // transformers-nx (2026-12-09)
       }
     }
     sc.vertex_fetch_slots[c.index] = (at + c.lead) | c.endian;  // port 406: past the lead bytes
@@ -20333,6 +20429,10 @@ std::string WholeBuffersReport() {
   const uint64_t merged_draws = g_merged_draws, merged_ops = g_merged_ops;
   g_merged_draws = g_merged_ops = 0;
   const double fetch_fill_mb = double(g_fetch_fill_bytes) / 1048576.0;
+  // transformers-nx (2026-12-09, transformers_renut_fetch_contained): the copies read from inside an earlier one.
+  const uint64_t contained_copies = g_fetch_contained_copies;
+  const double contained_mb = double(g_fetch_contained_bytes) / 1048576.0;
+  g_fetch_contained_copies = g_fetch_contained_bytes = 0;
   g_fetch_fill_bytes = 0;
   const uint64_t literals_resident = g_literals_resident;
   g_literals_resident = 0;
@@ -20390,12 +20490,12 @@ std::string WholeBuffersReport() {
                      "copies for a new interval), {} objects made, {} of an older generation, {} other keys or none; "
                      "generation {}\n", mesh_hits, mesh_reproved, mesh_kept, mesh_stale, mesh_misses, g_mesh_gen) +
          fmt::format("whole buffers (banjo_renut_whole_buffers): {} draws from whole-buffer copies, {} from ranges "
-                     "({:.1f} % whole; {} drawn with their base vertex, A/B 30; {} draws took {} draws after them, A/B 33); fetch copies made {:.1f} MB, {} draws kept the fetch data of the draw before (A/B 36); shaders' literals found still pushed {} (A/B 34); cache {:.1f} MB, whole copies made {:.1f} MB, range copies they replaced "
+                     "({:.1f} % whole; {} drawn with their base vertex, A/B 30; {} draws took {} draws after them, A/B 33); fetch copies made {:.1f} MB ({} read inside an earlier copy, {:.1f} MB not copied: transformers_renut_fetch_contained), {} draws kept the fetch data of the draw before (A/B 36); shaders' literals found still pushed {} (A/B 34); cache {:.1f} MB, whole copies made {:.1f} MB, range copies they replaced "
                      "dropped {:.1f} MB; ranges because: kind {}, stream source {}, stream in an export window {}, "
                      "stream dynamic {}, stream written lately {}, stream cache full {}, stream copy dropped {}, "
                      "index range {}, index in an export window {}, index dynamic {}, index written lately {}, index "
                      "cache full {}, index copy dropped {}, no memory {}",
-                     whole, range, 100.0 * double(whole) / double(whole + range), base_draws, merged_draws, merged_ops, fetch_fill_mb, fetch_kept, literals_resident,
+                     whole, range, 100.0 * double(whole) / double(whole + range), base_draws, merged_draws, merged_ops, fetch_fill_mb, contained_copies, contained_mb, fetch_kept, literals_resident,
                      double(g_stream_cache_bytes) / 1048576.0, made_mb, dropped_mb, w[0], w[1], w[2], w[3], w[4], w[5],
                      w[6], w[7], w[8], w[9], w[10], w[11], w[12], w[13]) +
          KindWhyReport();
