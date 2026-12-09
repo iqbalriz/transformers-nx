@@ -684,3 +684,37 @@ is now run 11's NRO (607baa74..., the release-shaders build of 4a9cfbc3) and man
 test/full_node.mjs on the disc image with the title update and the DLC (40 s, 4.40 GB zip, 61 shaders, 1,467
 variants), test/check_zip.py OK (1,630 game_root files, TRANS.DAT's 7,555 blocks, the shader files the reference
 build's). The card still holds the previous installer NRO (8d985e9d...): the user installs the new one from the page.
+
+## What run 11's frame leaves, and the tiled strips (2026-12-10, `transformers_renut_tiled_strips`)
+
+Run 11's captured frame (fix on, 21.75 ms) by draw, with what each samples (Ryujinx emu_costly1;
+`renut_diag_ps_constants` now takes several shaders separated by ';'):
+- ps 0E67753852849788 (0.99 ms, one draw): the final composite, a 13,572-index grid onto 1280x736 that writes depth
+  (SV_Depth) from 82887E00 and colour = 82887DB0 (the scene, level 0, LOD ~0) + the blur 82887F40 (160x88) x a depth
+  factor. ~16 bytes a pixel: bandwidth, real work; the picture right (it reads level 0 only).
+- ps 2199DED1E58E58DA (0.75 ms, one draw, 640x704): the screen-space shadow pass (two 640x2048 cascades and the
+  scene's depth). Real work.
+- ps A4F8FD7096E6C6EC (3.67 ms, 22 draws) and 8FA78E4975ED8B8F (2.55 ms, 113 draws): model shaders over 1024x1024
+  DXT1/DXN maps, some with one level in the game's own data (as on the console). Real work.
+- Resolves 3.32 ms. The 640x2048 shadow resolve's 542 us has no pixels: it waits for the shadow draws (the span
+  starts when the GPU reaches it). The scene's resolves are the tiles': 1280x704 is drawn under predicated tiling in
+  three tiles (rows 0-320, 320-608, 608-704) and resolved strip by strip: colour A22A4A70 into 82887DB0 and A22A4AF0
+  into 82887E50 (each clearing its rows), depth A22A4B70 into 82887E00, interleaved, nothing between. The host draws
+  the scene once into one whole target, so every strip was a copy (~0.36-0.57 ns a pixel, bandwidth: 0.93 ms colour,
+  0.32 ms depth a frame); the colour and depth hand-overs take whole resolves only.
+
+**The fix (render/draw.cpp, before ResolveTargetsLocked):** a strip resolve in place (whole rows, to the same rows of
+its destination, level 0, no exponent bias, single-sampled; colour clearing nothing or its own colour, depth clearing
+nothing) is held with its clear. When a target's held strips cover it, they run as one whole resolve with that clear,
+through the existing path, which the hand-over takes. Anything else first runs the held strips as they came:
+another resolve that is not such a strip, a strip that overlaps or differs (82888120's overlapping mid-frame strips),
+a strip whose target is an EDRAM colour alias of a held one (a colour clear writes its aliases), and the flush points
+FlushHeldStripsLocked sits at: DrawStateLocked, ClearTargetsLocked, PresentLocked, SetTilesLocked,
+SetTilingExtentLocked, ReleaseHostSurfaceLocked, ReleaseHostTextureLocked, ReadRenderTargetLocked. A held strip's
+target must be as it was held when it runs (generation and writes; counted, expected 0). Key on; A/B 452.
+
+**Ryujinx:** emu_strips1-4 (emu_drawlog.toml). 153,508 strips held in 7 minutes, 46,857 whole resolves made of
+them, 12,936 run as they came (82888120's), 0 targets changed while held (emu_strips1-3 counted 2 in frame 1: the
+check's own false alarm, a flushed strip's clear before the same target's next strip, fixed in the check), 0 errors.
+Colour hand-overs 2,056 to 3,037 in 10 s, strip copies ("part into its size") 3,975 to 927, depth hand-overs 1,028
+to 1,518. The picture as before (no seam at rows 320 or 608).

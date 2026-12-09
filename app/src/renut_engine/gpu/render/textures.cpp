@@ -2519,6 +2519,7 @@ uint32_t RawViewSlotLocked(HostTexture &t) {
 }
 
 void ReleaseHostTextureLocked(u32 texture_va) {
+  FlushHeldStripsIfAnyLocked();  // transformers-nx (transformers_renut_tiled_strips)
   auto it = g_textures.find(texture_va);
   if (it == g_textures.end())
     return;

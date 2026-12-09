@@ -1139,7 +1139,9 @@ void NoteGpuFrameForDynamicResolution(double gpu_ms) {
             heights[next], was, heights[step], DynamicGpuMs(), budget);
 }
 
+void FlushHeldStripsLocked();  // render/draw.cpp (transformers-nx, transformers_renut_tiled_strips)
 void SetTilingExtentLocked(uint32_t width, uint32_t height) {
+  FlushHeldStripsLocked();  // transformers-nx (transformers_renut_tiled_strips)
   if (g_tiling_width != width || g_tiling_height != height)
     ++g_surface_epoch;
   g_tiling_width = width;
@@ -1601,6 +1603,7 @@ void CaptureStackHeaders(const u8 *device, StackHeaderSet &out) {
 }
 
 void SetReplayStackHeaders(const StackHeaderSet *set) { g_replay_stack_headers = set; }
+const StackHeaderSet *ReplayStackHeaders() { return g_replay_stack_headers; }
 
 // Port 458 (2026-11-30): see surfaces.h.
 bool CapturedSurfaceDescLocked(u32 surface_va, d3d::SurfaceDesc &out) {
@@ -2079,6 +2082,7 @@ void SurfaceMemoryLocked(size_t &targets, uint64_t &bytes) {
 }
 
 void ReleaseHostSurfaceLocked(u32 surface_va) {
+  FlushHeldStripsLocked();  // transformers-nx (transformers_renut_tiled_strips)
   auto it = g_surface_keys.find(surface_va);
   if (it == g_surface_keys.end())
     return;

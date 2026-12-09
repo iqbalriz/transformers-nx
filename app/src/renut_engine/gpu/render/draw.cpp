@@ -125,7 +125,7 @@ REXCVAR_DEFINE_STRING(banjo_renut_diag_stream_dump_vs, "", "Banjo/Renut",
                       "converted words of the first vertices ([streamdump], first 16 binds)");
 // Port 444 (2026-11-30; Theft4-NX's U12 / U13, the audit's F6): see LogPsConstants.
 REXCVAR_DEFINE_STRING(renut_diag_ps_constants, "", "Renut",
-                      "Diagnostic: \"HASH:FIRST-LAST\" logs every 5 s the float constants FIRST..LAST (0-255) the draws "
+                      "Diagnostic: \"HASH:FIRST-LAST[:VFIRST-VLAST]\" (several separated by ;) logs every 5 s the float constants FIRST..LAST (0-255) the draws "
                       "of pixel shader HASH (hex) read, as the game wrote them ([psconst]), then that shader's texture "
                       "slots as the draw binds them ([pstex]); empty: off. While set, every draw takes the full path, "
                       "as with the draw log (slower: not for timing runs)")
@@ -13071,6 +13071,7 @@ void SasrtWarnStencilOnD32f(const HostSurface *d, bool clear = false, bool first
 }
 
 void SetTilesLocked(const ClearRect *rects, u32 count) {
+  FlushHeldStripsIfAnyLocked();  // transformers-nx (transformers_renut_tiled_strips)
   static int32_t left = REXCVAR_GET(katamari_diag_tiles);
   if (left > 0 && count) [[unlikely]] {
     --left;
@@ -13168,45 +13169,64 @@ void LogPsConstants(const ShaderRecord *ps, const FloatConstants &constants, con
     bool vs = false;
     u32 vfirst = 0, vlast = 0;
   };
-  static const Spec spec = [] {
-    Spec out;
-    const std::string v = REXCVAR_GET(renut_diag_ps_constants);
-    const size_t colon = v.find(':');
-    const size_t dash = colon == std::string::npos ? std::string::npos : v.find('-', colon);
-    const size_t colon2 = dash == std::string::npos ? std::string::npos : v.find(':', dash);
-    if (colon != std::string::npos && dash != std::string::npos) {
-      out.hash = std::strtoull(v.substr(0, colon).c_str(), nullptr, 16);
-      out.first = u32(std::strtoul(v.substr(colon + 1, dash - colon - 1).c_str(), nullptr, 10));
-      out.last = std::min(u32(std::strtoul(v.substr(dash + 1, colon2 == std::string::npos ? std::string::npos
-                                                                                           : colon2 - dash - 1)
-                                               .c_str(),
-                                           nullptr, 10)),
-                          255u);
-    }
-    if (colon2 != std::string::npos) {
-      const size_t vdash = v.find('-', colon2);
-      if (vdash != std::string::npos) {
-        out.vfirst = u32(std::strtoul(v.substr(colon2 + 1, vdash - colon2 - 1).c_str(), nullptr, 10));
-        out.vlast = std::min(u32(std::strtoul(v.substr(vdash + 1).c_str(), nullptr, 10)), 255u);
-        out.vs = out.vfirst <= out.vlast;
+  // transformers-nx (2026-12-09): several specs, separated by ';'.
+  static const std::vector<Spec> specs = [] {
+    std::vector<Spec> list;
+    const std::string all = REXCVAR_GET(renut_diag_ps_constants);
+    for (size_t start = 0; start <= all.size();) {
+      size_t end = all.find(';', start);
+      if (end == std::string::npos)
+        end = all.size();
+      const std::string v = all.substr(start, end - start);
+      start = end + 1;
+      if (v.empty())
+        continue;
+      Spec out;
+      const size_t colon = v.find(':');
+      const size_t dash = colon == std::string::npos ? std::string::npos : v.find('-', colon);
+      const size_t colon2 = dash == std::string::npos ? std::string::npos : v.find(':', dash);
+      if (colon != std::string::npos && dash != std::string::npos) {
+        out.hash = std::strtoull(v.substr(0, colon).c_str(), nullptr, 16);
+        out.first = u32(std::strtoul(v.substr(colon + 1, dash - colon - 1).c_str(), nullptr, 10));
+        out.last = std::min(u32(std::strtoul(v.substr(dash + 1, colon2 == std::string::npos ? std::string::npos
+                                                                                             : colon2 - dash - 1)
+                                                 .c_str(),
+                                             nullptr, 10)),
+                            255u);
       }
+      if (colon2 != std::string::npos) {
+        const size_t vdash = v.find('-', colon2);
+        if (vdash != std::string::npos) {
+          out.vfirst = u32(std::strtoul(v.substr(colon2 + 1, vdash - colon2 - 1).c_str(), nullptr, 10));
+          out.vlast = std::min(u32(std::strtoul(v.substr(vdash + 1).c_str(), nullptr, 10)), 255u);
+          out.vs = out.vfirst <= out.vlast;
+        }
+      }
+      if (!out.hash || out.first > out.last) {
+        RGPU_WARN("renut_diag_ps_constants \"{}\" is not HASH:FIRST-LAST[:VFIRST-VLAST] (0-255): skipped", v);
+        continue;
+      }
+      list.push_back(out);
     }
-    if (!out.hash || out.first > out.last) {
-      RGPU_WARN("renut_diag_ps_constants \"{}\" is not HASH:FIRST-LAST[:VFIRST-VLAST] (0-255): off", v);
-      out.hash = 0;
-    }
-    return out;
+    return list;
   }();
-  if (!ps || !spec.hash || ps->hash != spec.hash)
+  if (!ps || specs.empty())
     return;
+  size_t index = 0;
+  while (index < specs.size() && specs[index].hash != ps->hash)
+    ++index;
+  if (index == specs.size())
+    return;
+  const Spec &spec = specs[index];
   const uint64_t frame = TextureFrameLocked();
   const bool every = DrawLogFrameLocked(frame);
-  static auto next = std::chrono::steady_clock::time_point{};
+  static std::chrono::steady_clock::time_point next[8] = {};  // per spec (the first 8)
   const auto now = std::chrono::steady_clock::now();
   if (!every) {
-    if (now < next)
+    auto &due = next[std::min<size_t>(index, 7)];
+    if (now < due)
       return;
-    next = now + std::chrono::seconds(5);
+    due = now + std::chrono::seconds(5);
   }
   auto registers = [](const FloatConstants &c, u32 first, u32 last, char tag) {
     std::string out;
@@ -18164,6 +18184,7 @@ u32 OobTriangleCount(const u8 *device_state, const DrawCall &call) {
 }  // namespace
 
 bool DrawStateLocked(const u8 *device_state, const DrawCall &call, const ReplayConstants *replay) {
+  FlushHeldStripsIfAnyLocked();  // transformers-nx (transformers_renut_tiled_strips)
   static const bool oob_on = REXCVAR_GET(ssasr_oob_triangles);
   if (oob_on && call.indexed && call.count >= 6 && !call.up_indices) [[unlikely]] {
     const u32 count = OobTriangleCount(device_state, call);
@@ -23606,6 +23627,7 @@ void CascadeBeforeClearLocked(HostSurface *s, u32 flags, bool whole);  // ssasr-
 bool CascadeIsSourceLocked(const HostSurface *s);
 void ClearTargetsLocked(const u32 *target_words, const float *viewport, u32 flags, const ClearRect *rect,
                         const float color[4], float depth, u32 stencil) {
+  FlushHeldStripsIfAnyLocked();  // transformers-nx (transformers_renut_tiled_strips)
   auto &s = State();
   if (!Video::EnsureCommandListLocked())
     return;
@@ -24401,11 +24423,248 @@ static void ResolveTargetsLockedImpl(const u32 *targets, u32 flags, const ClearR
                                      u32 dest_texture_va, const d3d::TextureFetchConstant *dest_format,
                                      i32 dest_x, i32 dest_y, u32 dest_level, u32 dest_slice,
                                      const float clear_color[4], float clear_depth, u32 clear_stencil);
+// transformers-nx (2026-12-09, transformers_renut_tiled_strips; console run 11's captured frame, docs/transformers-notes.md
+// "Tiled strips"): a target drawn under predicated tiling is resolved one tile at a time: Transformers' scene (1280x704,
+// three tiles of 320, 288 and 96 rows) resolves its colour targets into 82887DB0 and 82887E50 (each strip clearing its
+// rows after) and its depth into 82887E00 (no clear), strip by strip, the three targets interleaved, with nothing else
+// between. The host draws the scene once into one whole target, so each strip was a copy of part of it (~1.25 ms a frame
+// on the console, bandwidth-bound): the colour hand-over (leave the resolve in the target's image) takes whole resolves
+// only. Here a strip resolve in place (whole rows, to the same rows of a same-size destination) is held back with its
+// clear; when a target's held strips cover it, they run as one whole resolve (and clear), which the hand-over can take.
+// Anything else first (a draw, a clear, a present, another resolve that is not such a strip, a target or texture
+// released, the tiling's extent changed, a read of a target) runs the held strips first, each as it came: the same
+// operations in the same order for every target, since a held strip's target and destination are touched by nothing
+// else meanwhile. Only colour strips that clear nothing or their own colour, and depth strips that clear nothing (a
+// clear of the other target would reach another held strip's source). In-run A/B: target 452.
+REXCVAR_DEFINE_BOOL(transformers_renut_tiled_strips, true, "Transformers/Renut",
+                    "A tiled target's strip resolves (one per tile, in place) are held and, once they cover the "
+                    "target, run as one whole resolve, which the colour and depth hand-overs can leave in the target's "
+                    "image instead of copying. The same pixels. false: each strip copied as it comes. Read at start")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
+bool g_held_strips_any = false;
+namespace {
+struct HeldStrip {
+  u32 targets[kResolveTargetWords];
+  u32 flags = 0;
+  ClearRect rect{};
+  u32 dest_va = 0;
+  bool has_format = false, has_color = false, has_headers = false;
+  d3d::TextureFetchConstant format{};
+  float color[4] = {};
+  float depth = 0;
+  u32 stencil = 0;
+  StackHeaderSet headers;
+  u32 surface_va = 0;
+  const HostSurface *surface = nullptr;
+  uint64_t generation = 0, writes = 0, frame = 0;
+};
+std::vector<HeldStrip> g_held_strips;
+bool g_strips_issuing = false;
+struct StripCounts {
+  uint64_t held = 0, whole = 0, flushed = 0, changed = 0;
+} g_strip_counts;
+
+bool TiledStripsOn() {
+  static const bool on = REXCVAR_GET(transformers_renut_tiled_strips);
+  return on && banjo::renut_gpu::g_ab_off_plain != 452;
+}
+
+void StripReport() {
+  static auto next = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  const auto now = std::chrono::steady_clock::now();
+  if (now < next)
+    return;
+  next = now + std::chrono::seconds(10);
+  RGPU_INFO("[renut] tiled strips (transformers_renut_tiled_strips): {} strip resolves held, {} whole resolves made of "
+            "them, {} run as they came (something else came first), {} whose target changed while held (expected 0)",
+            g_strip_counts.held, g_strip_counts.whole, g_strip_counts.flushed, g_strip_counts.changed);
+}
+
+// Diagnostic: a held strip's target changed by a resolve that ran (the first 8, with that resolve's source).
+void CheckHeldAfterLocked(u32 by_va, const char *what) {
+  for (const HeldStrip &h : g_held_strips) {
+    const HostSurface *now = FindHostSurfaceLocked(h.surface_va);
+    if (now == h.surface && now->generation == h.generation && now->writes == h.writes)
+      continue;
+    static u32 logged = 0;
+    if (LogLimited(logged, 8))
+      RGPU_WARN("[renut] tiled strips: held target {:08X} (strip {}-{}) changed by {} of {:08X} (generation {} to {}, "
+                "writes {} to {}), frame {}",
+                h.surface_va, h.rect.y1, h.rect.y2, what, by_va, h.generation, now ? now->generation : 0, h.writes,
+                now ? now->writes : 0, TextureFrameLocked());
+  }
+}
+
+void IssueStripLocked(const HeldStrip &h, const ClearRect &rect, i32 dest_y) {
+  const HostSurface *now = FindHostSurfaceLocked(h.surface_va);
+  if (now != h.surface || now->generation != h.generation || now->writes != h.writes) [[unlikely]] {
+    if (const uint64_t n = ++g_strip_counts.changed; n <= 8)
+      RGPU_WARN("[renut] tiled strips: target {:08X} changed while its strip ({},{}-{},{}) was held: {} (generation {} "
+                "to {}, writes {} to {}), held in frame {}, now {}",
+                h.surface_va, rect.x1, rect.y1, rect.x2, rect.y2, now == h.surface ? "the same target" : "another target",
+                h.generation, now ? now->generation : 0, h.writes, now ? now->writes : 0, h.frame,
+                TextureFrameLocked());
+  }
+  const StackHeaderSet *saved = ReplayStackHeaders();
+  SetReplayStackHeaders(h.has_headers ? &h.headers : nullptr);
+  ResolveTargetsLocked(h.targets, h.flags, &rect, h.dest_va, h.has_format ? &h.format : nullptr, 0, dest_y, 0, 0,
+                       h.has_color ? h.color : nullptr, h.depth, h.stencil);
+  SetReplayStackHeaders(saved);
+}
+
+// True when the resolve was held (or completed a whole one); false: it runs as before (the held ones ran first).
+bool HoldStripLocked(const u32 *targets, u32 flags, const ClearRect *source_rect, u32 dest_va,
+                     const d3d::TextureFetchConstant *dest_format, i32 dest_x, i32 dest_y, u32 dest_level,
+                     u32 dest_slice, const float clear_color[4], float clear_depth, u32 clear_stencil) {
+  const HostSurface *surface = targets && source_rect ? FindHostSurfaceLocked(targets[flags & 7]) : nullptr;
+  const u32 clears = flags & 0x300;
+  const bool candidate =
+      surface && dest_va && dest_level == 0 && dest_slice == 0 && (flags >> 26) == 0 && (flags & ~0x3FFu) == 0 &&
+      (surface->depth ? clears == 0 : (clears & 0x200) == 0) && surface->samples == plume::RenderSampleCount::COUNT_1 &&
+      source_rect->x1 == 0 && source_rect->x2 == int32_t(surface->width) && source_rect->y1 >= 0 &&
+      source_rect->y2 <= int32_t(surface->height) && source_rect->y2 > source_rect->y1 &&
+      (source_rect->y1 > 0 || source_rect->y2 < int32_t(surface->height)) && dest_x == 0 && dest_y == source_rect->y1;
+  if (!candidate) {
+    if (g_held_strips_any) [[unlikely]] {
+      static u32 logged = 0;
+      if (LogLimited(logged, 12))
+        RGPU_INFO("[renut] tiled strips: held strips run first for a resolve of {:08X} ({}), flags {:X}, rect {}, dest "
+                  "{:08X} at {},{} level {} slice {}, samples {}, size {}x{}",
+                  targets ? targets[flags & 7] : 0, surface ? (surface->depth ? "depth" : "colour") : "no target yet",
+                  flags,
+                  source_rect ? fmt::format("{},{}-{},{}", source_rect->x1, source_rect->y1, source_rect->x2,
+                                            source_rect->y2)
+                              : std::string("none"),
+                  dest_va, dest_x, dest_y, dest_level, dest_slice, surface ? int(surface->samples) : 0,
+                  surface ? surface->width : 0, surface ? surface->height : 0);
+    }
+    FlushHeldStripsIfAnyLocked();
+    return false;
+  }
+  const u32 surface_va = targets[flags & 7];
+  int64_t rows = source_rect->y2 - source_rect->y1;
+  bool fits = true, mine = false, alias = false;
+  // A colour target's clears and syncs reach its EDRAM aliases: one of a held target is not held (their order counts).
+  static std::vector<HostSurface *> aliases;
+  aliases.clear();
+  if (!surface->depth && g_held_strips_any)
+    ColorAliasesLocked(surface, aliases);
+  for (const HeldStrip &h : g_held_strips) {
+    if (h.surface_va != surface_va && std::find(aliases.begin(), aliases.end(), h.surface) != aliases.end()) {
+      fits = false;
+      alias = true;
+    }
+    if (h.surface_va == surface_va) {
+      mine = true;
+      const bool same_color = (h.has_color == (clear_color != nullptr)) &&
+                              (!clear_color || std::memcmp(h.color, clear_color, sizeof(h.color)) == 0);
+      const bool same_format = h.has_format == (dest_format != nullptr) &&
+                               (!dest_format || std::memcmp(&h.format, dest_format, sizeof(h.format)) == 0);
+      fits = fits && h.surface == surface && h.generation == surface->generation && h.writes == surface->writes &&
+             h.flags == flags && h.dest_va == dest_va && same_color && same_format && h.depth == clear_depth &&
+             h.stencil == clear_stencil &&
+             (source_rect->y2 <= h.rect.y1 || source_rect->y1 >= h.rect.y2);  // rows of its own
+      rows += h.rect.y2 - h.rect.y1;
+    } else if (h.dest_va == dest_va || h.surface_va == dest_va) {
+      fits = false;  // another held target's destination
+    }
+  }
+  if (!fits) {
+    static u32 logged = 0;
+    if (LogLimited(logged, 12))
+      RGPU_INFO("[renut] tiled strips: a strip of {:08X} ({},{}-{},{} into {:08X}) does not continue the held ones{}: "
+                "they run first", surface_va, source_rect->x1, source_rect->y1, source_rect->x2, source_rect->y2, dest_va,
+                alias ? " (an EDRAM alias of a held target)" : mine ? " of its target" : " (a destination of another)");
+    FlushHeldStripsIfAnyLocked();
+    return false;
+  }
+  HeldStrip h;
+  std::memcpy(h.targets, targets, sizeof(h.targets));
+  h.flags = flags;
+  h.rect = *source_rect;
+  h.dest_va = dest_va;
+  h.has_format = dest_format != nullptr;
+  if (dest_format)
+    h.format = *dest_format;
+  h.has_color = clear_color != nullptr;
+  if (clear_color)
+    std::memcpy(h.color, clear_color, sizeof(h.color));
+  h.depth = clear_depth;
+  h.stencil = clear_stencil;
+  if (const StackHeaderSet *set = ReplayStackHeaders()) {
+    h.has_headers = true;
+    h.headers = *set;
+  }
+  h.surface_va = surface_va;
+  h.surface = surface;
+  h.generation = surface->generation;
+  h.writes = surface->writes;
+  h.frame = TextureFrameLocked();
+  ++g_strip_counts.held;
+  if (rows < int64_t(surface->height)) {
+    g_held_strips.push_back(h);
+    g_held_strips_any = true;
+    StripReport();
+    return true;
+  }
+  // The target is covered: its strips run as one whole resolve (with the clear they share), the others stay held.
+  std::erase_if(g_held_strips, [&](const HeldStrip &x) { return x.surface_va == surface_va; });
+  g_held_strips_any = !g_held_strips.empty();
+  ++g_strip_counts.whole;
+  const ClearRect whole{0, 0, int32_t(surface->width), int32_t(surface->height)};
+  g_strips_issuing = true;
+  IssueStripLocked(h, whole, 0);
+  g_strips_issuing = false;
+  if (g_held_strips_any)
+    CheckHeldAfterLocked(surface_va, "the whole resolve");
+  if (const uint64_t n = g_strip_counts.whole; n <= 4)
+    RGPU_INFO("[renut] tiled strips: {:08X} ({}x{}, {}) resolved whole into {:08X} from its strips{}", surface_va,
+              surface->width, surface->height, surface->depth ? "depth" : "colour", dest_va,
+              (flags & 0x100) ? ", cleared after" : "");
+  StripReport();
+  return true;
+}
+}  // namespace
+
+void FlushHeldStripsLocked() {
+  if (g_held_strips.empty() || g_strips_issuing) {
+    g_held_strips_any = !g_held_strips.empty();
+    return;
+  }
+  std::vector<HeldStrip> held;
+  held.swap(g_held_strips);
+  g_held_strips_any = false;
+  g_strips_issuing = true;
+  for (size_t i = 0; i < held.size(); ++i) {
+    ++g_strip_counts.flushed;
+    IssueStripLocked(held[i], held[i].rect, held[i].rect.y1);
+    // Its own clear wrote the target, as it did when each strip ran at once: the target's later strips expect that.
+    if (const HostSurface *now = FindHostSurfaceLocked(held[i].surface_va))
+      for (size_t j = i + 1; j < held.size(); ++j)
+        if (held[j].surface_va == held[i].surface_va && held[j].surface == now) {
+          held[j].generation = now->generation;
+          held[j].writes = now->writes;
+        }
+  }
+  g_strips_issuing = false;
+}
+
 // S4ep2-XBLA-nx (s4ep2_frame_capture): in a capture frame, the resolve's source before it and its destination after it.
 void ResolveTargetsLocked(const u32 *targets, u32 flags, const ClearRect *source_rect,
                           u32 dest_texture_va, const d3d::TextureFetchConstant *dest_format,
                           i32 dest_x, i32 dest_y, u32 dest_level, u32 dest_slice,
                           const float clear_color[4], float clear_depth, u32 clear_stencil) {
+  // transformers-nx (2026-12-09, transformers_renut_tiled_strips)
+  if (!g_strips_issuing) {
+    if (TiledStripsOn()) {
+      if (HoldStripLocked(targets, flags, source_rect, dest_texture_va, dest_format, dest_x, dest_y, dest_level,
+                          dest_slice, clear_color, clear_depth, clear_stencil))
+        return;
+    } else {
+      FlushHeldStripsIfAnyLocked();
+    }
+  }
   if (S4CaptureActive()) [[unlikely]] {
     const bool capture = Video::EnsureCommandListLocked();
     if (capture)
@@ -24419,6 +24678,8 @@ void ResolveTargetsLocked(const u32 *targets, u32 flags, const ClearRect *source
   }
   ResolveTargetsLockedImpl(targets, flags, source_rect, dest_texture_va, dest_format, dest_x, dest_y, dest_level,
                            dest_slice, clear_color, clear_depth, clear_stencil);
+  if (g_held_strips_any && !g_strips_issuing) [[unlikely]]  // transformers-nx: (diagnostic) none is expected
+    CheckHeldAfterLocked(targets ? targets[flags & 7] : 0, "a resolve");
 }
 
 static void ResolveTargetsLockedImpl(const u32 *targets, u32 flags, const ClearRect *source_rect,
@@ -25117,6 +25378,7 @@ static void ResolveTargetsLockedImpl(const u32 *targets, u32 flags, const ClearR
 
 bool ReadRenderTargetLocked(const u8 *device_state, u32 source, u32 &width, u32 &height,
                             std::vector<u32> &words) {
+  FlushHeldStripsIfAnyLocked();  // transformers-nx (transformers_renut_tiled_strips)
   auto &s = State();
   if (!s.target_readback_pipeline || !Video::EnsureCommandListLocked())
     return false;

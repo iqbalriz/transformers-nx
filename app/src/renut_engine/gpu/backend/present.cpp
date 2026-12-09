@@ -871,6 +871,7 @@ bool g_present_staged = false;  // PresentLocked made the present a stage call (
 
 // Records the back-buffer pass and presents. Caller holds s.mutex.
 void PresentLocked(VideoState &s, const PresentImage *image) {
+  FlushHeldStripsIfAnyLocked();  // transformers-nx (transformers_renut_tiled_strips)
   g_present_staged = false;
   // Logs, once, why the GPU stopped if an earlier submission faulted.
   ReportDeviceLost(s.device.get());

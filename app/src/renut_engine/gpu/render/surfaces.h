@@ -277,6 +277,7 @@ bool CapturedSurfaceDescLocked(u32 surface_va, d3d::SurfaceDesc &out);
 // surface's), for a caller that skips the call when it is off.
 int StackHeaderModeNow();
 void SetReplayStackHeaders(const StackHeaderSet *set);
+const StackHeaderSet *ReplayStackHeaders();  // transformers-nx (2026-12-09): the set now in force, or null
 // blur-nx (2026-11-10, port 76; its key 216: blur_renut_sample_grid_resolve): for a 4x or 2x colour surface, the
 // single-sampled target over the same EDRAM base with the same host format and scale whose pixels are its samples (4x:
 // twice the pitch; 2x: the same pitch, twice the rows), or nullptr.
