@@ -570,3 +570,32 @@ timeline NRO and toml with `renut_post_process_precision = "Game"`, to compare t
 texels. "Game" still shows the known top-left copies (out/base-handoff.md 1), so it is a measurement only. If the
 pyramid's time halves, the cost is bandwidth, and the choice is between "High" (no visible steps in the glow) and a
 fixed "Game" (the Xbox 360's own 8 bits, faster): the user's decision.
+
+## The tenth console run: not bandwidth either (2026-12-09, `console_run10`, on the user's word)
+
+Run 8's timeline NRO with console_profile10.toml (`renut_post_process_precision = "Game"`: the pyramid's targets at
+8_8_8_8, 4-byte texels; the known top-left copies showed, as expected); the installer's release NRO and the card's
+toml put back after (both matched). Frame 24.16 ms. The pyramid's rounds cost what they cost in run 8, round for
+round (draw mark to next draw mark):
+
+| round (pixels) | run 8 (16-bit) | run 10 (8-bit) |
+|---|---|---|
+| 56,320 | 821, 647 | 810, 655 |
+| 14,080 | 894, 397 | 904, 400 |
+| 3,520 | 506, 139 | 561, 148 |
+| 14,080 (texture 82887F40) | 385, 37 | 394, 32 |
+
+Half the bytes, the same time, and the same pattern in two runs: the cost is neither bandwidth nor memory contention
+with the CPU, and it is deterministic per round. Also ruled out:
+- **Anisotropy:** the game asks it for 35 of 32,733 samplers ("samplers made" line).
+- **The hand-over:** HandOverResolveLocked requires a one-level destination (d->mip_levels == 1); the pyramid's
+  resolves into texture levels are drawn (banjo_deko3d_draw_resolves, ~23 a frame), which is why A/B 73 changed
+  nothing.
+- **Uncached memory:** every image block is DkMemBlockFlags_GpuCached.
+
+With the counters, run 10's "colour 320x352 format 20 and clear" spans hold each round's drawn resolve (as many
+pixels as its draw), and that span waits for the draw before it to finish. So a 3,520-pixel round really takes
+~550 us, and the last 14,080-pixel round 27 us. An 80x44 source fits in the GPU's cache; that long a round is
+latency, not work. What differs between rounds is what each samples (its texture, level, and the vertex shader's
+offsets): the next step is to log each round's textures and constants (renut_diag_ps_constants, the draw log) in
+Ryujinx, where that state is the same as on the console.
