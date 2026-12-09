@@ -599,3 +599,39 @@ pixels as its draw), and that span waits for the draw before it to finish. So a 
 latency, not work. What differs between rounds is what each samples (its texture, level, and the vertex shader's
 offsets): the next step is to log each round's textures and constants (renut_diag_ps_constants, the draw log) in
 Ryujinx, where that state is the same as on the console.
+
+## The bloom pyramid's cost found: its mip levels are never made (2026-12-09, Ryujinx emu_pyramid1)
+
+**The log.** `renut_diag_ps_constants` now takes a third field, "HASH:FIRST-LAST:VFIRST-VLAST" (the vertex shader's
+float constants), its [pstex] line has each fetch's mip range, filters, LOD bias and mip address, and inside the draw
+log's two frames every draw of HASH is logged, not one every 5 s (render/draw.cpp LogPsConstants). Run
+out/emu_tomls/emu_pyramid1.toml: `renut_diag_ps_constants = "407FB5BAE8EA547D:0-0:160-173"`, the draw log at 385 s and
+banjo_renut_diag_resolve_trace. Rounds: out/emu_runs/emu_pyramid1/pyramid_rounds.txt.
+
+**The rounds.** Separable 7-tap blurs (offsets v161-v166 one texel apart, x then y), uv 0-1 over the texture
+(v173 = 1 1 0 0), each reading one guest level through the fetch's mip range (mips 1-1, 2-2, 3-3, 4-4); x passes
+bilinear, y passes point. 82888080 (640x704) levels 1-3, 82887DB0 (1280x704) levels 1-4, the last into 82887F40
+(160x88, one level).
+
+**The fault.** Both mipped textures are made with one host level ("[trace] sample resolved 82887DB0 (1280x704 levels
+1 fmt 20)", the same for 82888080): ResolveTarget makes a destination from the texture's header, and the header has
+no mip levels (the device's fetch constant has them: "[flash] header vs device ... dword 4 (mip levels)" on every
+bind). Then a resolve into level 1-4:
+- with "High": the source (16-bit) differs from the destination's format, and the converting path takes level 0 only
+  ("resolve into 82887DB0 kept in format 20 (source format 11) not drawn (level 1..4)"): the levels are never
+  written;
+- with "Game": the formats match and DrawResolveCopy draws it with no regard to the level (render/draw.cpp, the
+  banjo_deko3d_draw_resolves branch checks slice and z only): into level 0's top-left corner. That is
+  out/base-handoff.md 1's "scaled-down copies in the top-left quarter", not targets sharing an image.
+Either way every round samples level 0 (the sampler's range is cut to the host's one level): the whole 1280x704 or
+640x704 image, at 2-8 texels a pixel, where the console reads a small level that fits the cache. Round 8, which reads
+82887F40 (a real 160x88 texture), takes 27 us; round 7, the same size reading "level 3" of 82887DB0, 386 us.
+
+**What players see.** With "High" the bloom is built from the full-size scene at every step, not from the blurred,
+smaller levels the console uses: not the Xbox 360's glow, though nothing looks broken. With "Game" the corner copies.
+
+**The fix (not made; the picture changes, to the console's):** give a resolve destination the guest's mip levels
+(from the device's fetch constant, or made again when a resolve targets a level it lacks), and draw a level's
+resolve into that level (a framebuffer over a one-level view; converting where the formats differ). The pyramid would
+then read small levels (expected: most of its ~5.7 ms back), the bloom would match the console's, and "Game" would
+lose its corner copies.

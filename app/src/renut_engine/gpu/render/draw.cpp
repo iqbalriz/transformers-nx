@@ -13149,48 +13149,77 @@ bool DrawLogFrameLocked(uint64_t frame) {
 // banjo_renut_diag_show_texture takes), the fetch constant's base, format, size and exponent adjust, and the words the
 // host put in the shared constants for the slot (texture_indices[0], sampler_indices). The same line on the PC and the
 // console says whether the game hands both renderers the same parameters. A spec that cannot be read: off, said once.
-void LogPsConstants(const ShaderRecord *ps, const FloatConstants &constants, const SharedConstants &sc,
-                    const TextureFetch *fetches, const GuestDevice &device) {
+// transformers-nx (2026-12-09, the bloom pyramid's rounds): an optional third field, "HASH:FIRST-LAST:VFIRST-VLAST",
+// adds the vertex shader's float constants VFIRST..VLAST to the [psconst] line, and the [pstex] line has each fetch's
+// mip range, filters, LOD bias and mip address too. Inside the draw log's frames (banjo_renut_diag_draw_log_s) every
+// draw of HASH is logged, with the frame, instead of one every 5 s.
+void LogPsConstants(const ShaderRecord *ps, const FloatConstants &constants, const FloatConstants &vs_constants,
+                    const SharedConstants &sc, const TextureFetch *fetches, const GuestDevice &device) {
   struct Spec {
     uint64_t hash = 0;
     u32 first = 0, last = 0;
+    bool vs = false;
+    u32 vfirst = 0, vlast = 0;
   };
   static const Spec spec = [] {
     Spec out;
     const std::string v = REXCVAR_GET(renut_diag_ps_constants);
     const size_t colon = v.find(':');
     const size_t dash = colon == std::string::npos ? std::string::npos : v.find('-', colon);
+    const size_t colon2 = dash == std::string::npos ? std::string::npos : v.find(':', dash);
     if (colon != std::string::npos && dash != std::string::npos) {
       out.hash = std::strtoull(v.substr(0, colon).c_str(), nullptr, 16);
       out.first = u32(std::strtoul(v.substr(colon + 1, dash - colon - 1).c_str(), nullptr, 10));
-      out.last = std::min(u32(std::strtoul(v.substr(dash + 1).c_str(), nullptr, 10)), 255u);
+      out.last = std::min(u32(std::strtoul(v.substr(dash + 1, colon2 == std::string::npos ? std::string::npos
+                                                                                           : colon2 - dash - 1)
+                                               .c_str(),
+                                           nullptr, 10)),
+                          255u);
+    }
+    if (colon2 != std::string::npos) {
+      const size_t vdash = v.find('-', colon2);
+      if (vdash != std::string::npos) {
+        out.vfirst = u32(std::strtoul(v.substr(colon2 + 1, vdash - colon2 - 1).c_str(), nullptr, 10));
+        out.vlast = std::min(u32(std::strtoul(v.substr(vdash + 1).c_str(), nullptr, 10)), 255u);
+        out.vs = out.vfirst <= out.vlast;
+      }
     }
     if (!out.hash || out.first > out.last) {
-      RGPU_WARN("renut_diag_ps_constants \"{}\" is not HASH:FIRST-LAST (0-255): off", v);
+      RGPU_WARN("renut_diag_ps_constants \"{}\" is not HASH:FIRST-LAST[:VFIRST-VLAST] (0-255): off", v);
       out.hash = 0;
     }
     return out;
   }();
   if (!ps || !spec.hash || ps->hash != spec.hash)
     return;
+  const uint64_t frame = TextureFrameLocked();
+  const bool every = DrawLogFrameLocked(frame);
   static auto next = std::chrono::steady_clock::time_point{};
   const auto now = std::chrono::steady_clock::now();
-  if (now < next)
-    return;
-  next = now + std::chrono::seconds(5);
-  std::string line;
-  for (u32 r = spec.first; r <= spec.last; ++r) {
-    const u8 *p = constants.Register(r);
-    float f[4];
-    for (int i = 0; i < 4; ++i) {
-      u32 w;
-      std::memcpy(&w, p + 4 * i, 4);
-      w = __builtin_bswap32(w);  // the guest's big-endian words
-      std::memcpy(&f[i], &w, 4);
-    }
-    line += fmt::format(" c{}=({:.6g} {:.6g} {:.6g} {:.6g})", r, f[0], f[1], f[2], f[3]);
+  if (!every) {
+    if (now < next)
+      return;
+    next = now + std::chrono::seconds(5);
   }
-  RGPU_INFO("[psconst] ps {:016X}:{}", spec.hash, line);
+  auto registers = [](const FloatConstants &c, u32 first, u32 last, char tag) {
+    std::string out;
+    for (u32 r = first; r <= last; ++r) {
+      const u8 *p = c.Register(r);
+      float f[4];
+      for (int i = 0; i < 4; ++i) {
+        u32 w;
+        std::memcpy(&w, p + 4 * i, 4);
+        w = __builtin_bswap32(w);  // the guest's big-endian words
+        std::memcpy(&f[i], &w, 4);
+      }
+      out += fmt::format(" {}{}=({:.6g} {:.6g} {:.6g} {:.6g})", tag, r, f[0], f[1], f[2], f[3]);
+    }
+    return out;
+  };
+  std::string line = registers(constants, spec.first, spec.last, 'c');
+  if (spec.vs)
+    line += registers(vs_constants, spec.vfirst, spec.vlast, 'v');
+  RGPU_INFO("[psconst] frame {} ps {:016X}:{}", frame, spec.hash, line);
   if (!ps->entry || !fetches)
     return;
   std::string tex;
@@ -13201,11 +13230,14 @@ void LogPsConstants(const ShaderRecord *ps, const FloatConstants &constants, con
     const TextureFetch &f = fetches[r];
     u32 w = 0, h = 0, d = 0;
     f.Size(w, h, d);
-    tex += fmt::format(" t{}: header {:08X} base {:08X} fmt {} {}x{} exp {} signs {:02X} ti {:08X} si {:08X};", r,
-                       device.U32(d3d::kDeviceOffsetTextures + r * 4), f.BasePage() << 12, u32(f.Format()), w, h,
-                       f.ExpAdjust(), (f.dword[0] >> 2) & 0xFF, sc.texture_indices[0][r], sc.sampler_indices[r]);
+    tex += fmt::format(" t{}: header {:08X} base {:08X} fmt {} {}x{} exp {} signs {:02X} ti {:08X} si {:08X} mips "
+                       "{}-{} mip {:08X} filter mag {} min {} mip {} bias {};",
+                       r, device.U32(d3d::kDeviceOffsetTextures + r * 4), f.BasePage() << 12, u32(f.Format()), w, h,
+                       f.ExpAdjust(), (f.dword[0] >> 2) & 0xFF, sc.texture_indices[0][r], sc.sampler_indices[r],
+                       f.MinMipLevel(), f.MaxMipLevel(), f.MipPage() << 12, u32(f.MagFilter()), u32(f.MinFilter()),
+                       u32(f.MipFilter()), f.LodBias());
   }
-  RGPU_INFO("[pstex] ps {:016X}:{}", spec.hash, tex);
+  RGPU_INFO("[pstex] frame {} ps {:016X}:{}", frame, spec.hash, tex);
 }
 
 void DrawLog(const DrawCall &call, const Geometry &geometry, const ShaderRecord *vs, const ShaderRecord *ps,
@@ -19762,7 +19794,7 @@ bool DrawStateLockedInner(const u8 *device_state, const DrawCall &call, const Re
   // Port 444 (renut_diag_ps_constants): before the skip below, so a skipped shader's constants are still logged.
   static const bool ps_constants_log = !REXCVAR_GET(renut_diag_ps_constants).empty();
   if (ps_constants_log) [[unlikely]]
-    LogPsConstants(ps, ps_constants, sc, draw_fetches.f, device);
+    LogPsConstants(ps, ps_constants, vs_constants, sc, draw_fetches.f, device);
   if (draw_log) {
     DrawLog(call, geometry, vs, ps, targets, key, sc, export_count);
     if (DiagSkipShaders(vs ? vs->hash : 0, ps ? ps->hash : 0)) [[unlikely]]
