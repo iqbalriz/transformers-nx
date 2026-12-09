@@ -678,3 +678,9 @@ frame (an "on" half, 21.75 ms against run 10's 24.16 ms, another moment of play)
 to 1.13 ms (17 draws), its 640x704 round 1.16 to 0.75 ms, resolves 4.79 to 3.32 ms. Gameplay is still under 60 fps in
 the heavier scenes (the 1280x704 scene draws, ~11.9 ms, are now the largest part); the installer's release NRO does
 not have the fix yet.
+
+**The installer's release (2026-12-09, on the user's word):** transformers-nx-installer's release/transformers-nx.nro
+is now run 11's NRO (607baa74..., the release-shaders build of 4a9cfbc3) and manifest.json its hash. Checked:
+test/full_node.mjs on the disc image with the title update and the DLC (40 s, 4.40 GB zip, 61 shaders, 1,467
+variants), test/check_zip.py OK (1,630 game_root files, TRANS.DAT's 7,555 blocks, the shader files the reference
+build's). The card still holds the previous installer NRO (8d985e9d...): the user installs the new one from the page.
