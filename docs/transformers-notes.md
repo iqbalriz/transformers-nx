@@ -736,3 +736,8 @@ in the image, against ~0.93 ms of strips); the depth's whole resolve is drawn (3
 cost): its words are read ("depth hand-over not taken: words true"), so the depth hand-over cannot take it. 82888120's
 overlapping mid-frame strips stay copies (146 + 125 + 46 us). Against run 10 (before both fixes, 24.16 ms captured):
 the level textures and the strips together, about 6 ms of GPU a frame in gameplay.
+
+**The installer's release (2026-12-10, on the user's word):** release/transformers-nx.nro is run 12's NRO (136991f9...,
+the release-shaders build of 26270032: the level textures and the tiled strips) and manifest.json its hash.
+test/full_node.mjs with the title update and the DLC (61 shaders, 1,467 variants) and test/check_zip.py OK (the shader
+files the reference build's). The card still holds the older installer NRO (8d985e9d...).
