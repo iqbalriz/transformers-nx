@@ -539,3 +539,34 @@ So the pyramid's cost is its draws, at several times the cost per tap of the gam
 sample the image the round before rendered (handed over); whether that is what costs is the next run's question:
 out/console_runs/console_run9/console_profile9.toml (A/B 73: the colour hand-over off every other 4 s; the same
 texels either way).
+
+## The ninth console run: the colour hand-over is not the cost (2026-12-09, `console_run9`, on the user's word)
+
+The installer's release NRO with console_run4's toml and A/B 73 (banjo_deko3d_color_handover off every other 4 s);
+the card's toml put back after (matched). Over 52 gameplay windows: on 44.68 fps, GPU 22.14 ms; off 44.94 fps,
+GPU 21.93 ms. No difference: whether each round's result is handed over or copied, the pyramid costs the same.
+
+Ruled out besides, from files already here:
+- **Registers.** The compiled shaders' headers (out/deko3d_shaders/dksh): PS 407FB5BAE8EA547D uses 42 registers,
+  FFE9DDE80F62C79C 65, 2199DED1E58E58DA 31, F74829C78136ABCF 17. The cheaper blur uses more.
+- **Generic shaders.** The installer's variants.txt holds 407FB5BAE8EA547D's specialised variants (926, 950 known),
+  and the console log says "0 drawn with a generic variant still".
+- **Fetch code.** Both blurs read fetch constant 0 with texture(); the same decode, folded the same way.
+
+What run 8's spans do say, per round (a draw's mark to the next draw's mark, so its tail is in):
+- first group: 28,160 pixels 269-332 us a round; 7,040 pixels 367, 148, 131 us;
+- second group: 56,320 pixels 821, 647 us; 14,080 pixels 894, 397, 385 and 37 us; 3,520 pixels 506, 139 us.
+- in all about 1.9 ms and 3.8 ms: some 5.7 ms of the frame's 23.9.
+The first round of a level (the downsample, reading the level above) costs more than the blurs after it, as it
+should. But identical rounds vary up to 24 times (14,080 pixels: 894 us and 37 us), and a 3,520-pixel round took
+506 us. The captured frame is one command list, so the GPU was not waiting for the render thread inside it. Work of
+the same shape taking ten times as long one round as the next looks like memory: every texel here is 8 bytes
+(R16G16B16A16_UNORM, from renut_post_process_precision "High"; the game's own buffers are 8_8_8_8), each round
+clears the whole 320x352 target and samples the level the round before wrote, and the GPU shares memory with the CPU
+cores running the game.
+
+**Next (needs the user's word):** console_run10 (out/console_runs/console_run10/console_profile10.toml): run 8's
+timeline NRO and toml with `renut_post_process_precision = "Game"`, to compare the pyramid's spans with 4-byte
+texels. "Game" still shows the known top-left copies (out/base-handoff.md 1), so it is a measurement only. If the
+pyramid's time halves, the cost is bandwidth, and the choice is between "High" (no visible steps in the glow) and a
+fixed "Game" (the Xbox 360's own 8 bits, faster): the user's decision.
