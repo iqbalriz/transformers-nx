@@ -350,3 +350,31 @@ into gameplay, 0 errors. Not run: the page in a browser end to end (WebCodecs' H
 replaced by tools/hevc_movie.py's H.265 copy (NVENC; 5.5 to 2.1 MB). The game plays FMV/USA's movies with the
 console language English. 311 of 311 frames decoded by nxvideo (software in Ryujinx, 28 ms a frame emulated), then
 the WMV3 movies by FFmpeg; 0 errors. NVDEC on the console is not tested.
+
+## The first console run (2026-12-09, `console_run1`, on the user's word)
+
+The installer's output (the release NRO, 1,296 prebuilt variants, the WMV movies as they are) copied to the card by
+the user, started from the user's forwarder; out/console_runs/console_run1/console_profile1.toml (emu_profile1's
+input script, the stack profiler, info logging, the GPU profile every 10 s). The card's transformers.toml was saved
+first (hash matched the installer's) and put back afterwards (hash matched).
+
+**Run 1: a crash about 80 s in** (on the title screen's way to the menu): a memory access fault in Massive's in-game
+advertising code (guest sub_82206080, "Found %d servers:"). The game makes its own title-server enumerator with
+XamCreateEnumeratorHandle, which the SDK refuses with X_ERROR_INVALID_PARAMETER (positive: the game's wrapper takes it
+as success), and XamEnumerate on that bad handle returned without writing the count; XamEnumerate_entry then stored
+its unset local into the guest's count. The game looped over that count in 208-byte steps off the end of its stack.
+On the PC and in Ryujinx the slot happened to be 0. **Fix:** `uint32_t dummy = 0;` in sdk/src/kernel/xam/xam_enum.cpp
+(base handoff 4). Both NROs rebuilt; the installer's release NRO replaced (its commit 1198cf6).
+
+**Run 2 (the fix): 12 minutes, no crash**, through the logos, the menus and into the first level (Cybertron) and its
+fights. Handheld clocks (Reverse-NX says handheld: CPU 1020 MHz, GPU 460.8 MHz, memory 1600 MHz), MSAA off,
+frame_cap 60.
+- **Menus: 60 fps.** **Gameplay: 14-34 fps, mostly 20-27** (10 s windows), CPU total 160-175 % of 4 cores.
+- **The renderer's thread is the limit**: "renut render" at 103 % of its core; the game's main thread waits 72 % of
+  the time (in XamInputGetState's latency wait, rex::latency::BeforeInputRead) for it.
+- **~70 % of the render thread is memcpy** in checks::QueueKickFlush's lambda, FlushVertexFillsLocked(): the copy
+  fills (g_copy_fills: the raw vertex-fetch data copied at each kick). The release NRO keeps no renderer counters (its
+  "per frame" line reads 0 draws), so how many bytes a kick copies is not known yet: that needs the everyday NRO
+  (app/out/switch) on the console, a run at the user's word.
+- 0 emulated reads a second (unlike Kane & Lynch).
+Logs: out/console_runs/console_run1 (run 1's crash log and renut_002.log; r2/rex_profile.log; screenshots).

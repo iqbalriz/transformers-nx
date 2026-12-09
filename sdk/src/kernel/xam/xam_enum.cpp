@@ -73,7 +73,10 @@ uint32_t xeXamEnumerate(uint32_t handle, uint32_t flags, mapped_void buffer_ptr,
 
 u32 XamEnumerate_entry(u32 handle, u32 flags, mapped_void buffer, u32 buffer_length,
                        mapped_u32 items_returned, ppc_ptr_t<XAM_OVERLAPPED> overlapped) {
-  uint32_t dummy;
+  // transformers-nx (2026-12-09): 0, not left unset. xeXamEnumerate returns early on a bad handle without writing
+  // the count, and the garbage then reached the game: Massive's title-server list (the game's own enumerator, whose
+  // XamCreateEnumeratorHandle is refused here) looped over a random count off the end of its stack on the console.
+  uint32_t dummy = 0;
   auto result =
       xeXamEnumerate(handle, flags, buffer, buffer_length,
                      !overlapped.guest_address() ? &dummy : nullptr, overlapped.guest_address());

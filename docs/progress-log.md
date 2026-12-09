@@ -42,3 +42,7 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-09 06:4x: step 11: base handoffs 2 (run_pc.ps1's -Extra and paths with spaces; patch, applied here too) and
   3 (the installer's check_zip.py and an update file in the game folder) added to ../out/base-handoff.md. Waiting on
   the user: console runs, PGO + LTO, pushes, the decisions in the final report.
+- 2026-12-09 16:0x-16:2x: console_run1 at the user's word. Run 1 crashed ~80 s in (XamEnumerate wrote an unset count;
+  fixed in sdk/src/kernel/xam/xam_enum.cpp, base handoff 4). Run 2 with the fix: 12 minutes into the first level, no
+  crash; menus 60 fps, gameplay ~20-27 fps at handheld clocks, the render thread the limit (memcpy in
+  FlushVertexFillsLocked's copy fills). Installer release NRO replaced (installer commit 1198cf6). Card toml restored.
