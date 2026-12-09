@@ -450,3 +450,20 @@ release NRO stays on the card. No crash, no new shader captured on the card.
   1.7 ms, the 640x2048 shadow depth pass 0.3-0.7 ms.
 Logs: out/console_runs/console_run4 (renut_006.log, rex_profile.log, screenshots). The next GPU work starts with the
 320x352 pass and the pack's 30 draws in the main pass.
+
+## Where the GPU time goes (2026-12-09, after console_run4)
+
+Ryujinx gives no GPU times (its profile reads 0 ms), but `emu_gpushaders1` (banjo_renut_diag_gpu_shaders) and
+`emu_framediag1` (deadpool_frame_diag_at_s = 300) name the work:
+- **The 320x352 pass (about 6 ms a frame on the console)** is a ping-pong blur: 16 rounds a frame of clear, one
+  full-screen rectangle with PS 407FB5BAE8EA547D (7 taps of one texture, mip level 2 of 82888080), and a resolve back
+  into that level. Each tap is fetched with the Xenos piecewise-linear gamma, so the shader decodes it (the segments
+  at 64/255, 96/255, 192/255: about 12 operations a channel) and encodes the result again on write. That decode is
+  the game's real work, not a translation leftover: sasrt_gpu_fetch_conversion_spec already folds the channels that
+  need none. A cheaper formula would have to give the same bits; not tried.
+- **The main 1280x704 pass grew 6.3 to 10.2 ms** with about 30 more draws a frame, the Unlocks Pack's (pixel shaders
+  49A913D56798F0D2 and A4F8FD7096E6C6EC among them). Their shaders are like the base game's (4 textures, alpha
+  test, blended), so the cost is in the pixels they cover, which only the console's counters measure.
+- Prepared, not run: out/console_runs/console_run5/console_profile5.toml, console_run4's toml with
+  banjo_renut_diag_gpu_shaders and renut_gpu_profile_counters (each pass split by pixel shader, with its pixel
+  shader invocations a frame). It needs the user's word.
