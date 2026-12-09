@@ -753,3 +753,18 @@ resolve 362 us (drawn: its 24_8 words are read, which the depth hand-over cannot
 mid-frame strips 317 us (the target is drawn after: a copy either way). No further exact GPU saving found; what is
 left changes the picture (dynamic resolution, banjo_renut_dynamic_gpu_ms, off for this game; MSAA stays the player's
 1) or is CPU work (PGO and LTO, step 9: the user's word).
+
+## PGO + LTO (porting step 9, 2026-12-10, the user: "Start PGO + LTO")
+
+**Instrumented build.** Tree at 3833f399 (clean), the release's options plus the profile: build folder E:\trpgo\gen1,
+`-DBANJO_PGO=generate -DBANJO_SWITCH_LTO=ON -DBANJO_RENUT_RELEASE_SHADERS=ON -DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace`,
+IN_PLACE=ON, GUARD_FORMS=OFF, BLUR_FPCR_ONE_MODE ON (as shipped). About 45 minutes; renut.nro 82.7 MB (sha256
+d517fb68a0964125...). Paths without spaces (GCC's parallel LTO link writes the build folder into a makefile unquoted).
+
+**Ryujinx check** (run_ryujinx.ps1 -Build pointing at E:\trpgo\gen1, emu_drawlog.toml): emu_pgogen1 stayed black for
+7 minutes: the emulated SD's DKSH cache was an old one (639 variants), so a release-shaders NRO compiled its first
+130 KB variant at run time with the instrumented uam and never got further. emu_pgogen2, with the page's cache (1,467
+variants, from test/full_node.mjs) and its deko3d_glsl.bin on the emulated SD for the run: title, menus, loading,
+gameplay, 0 error lines, pgo/banjo_pgo_1.stream 5.3 MB written. The emulated SD's own files were put back after
+(out/emu_sd_saved). Training is on the console (the prompt's "my console session"); the stream comes back by hand
+(sys-autopilot reads text only).
