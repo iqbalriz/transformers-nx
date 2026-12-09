@@ -56,3 +56,5 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-09 18:xx: the Unlocks Pack's 29 shaders (no host shader, up to 100,000 draws skipped every 10 s on the
   console) added to the dump (267) and built into the NRO (206); Ryujinx with the pack: 0 draws not drawn, 0 errors.
   Installer release files remade with the new NRO and the pack's pipelines.
+- 2026-12-09 18:5x-19:0x: console_run4 at the user's word, the release NRO with the pack's shaders: 0 draws skipped,
+  no crash; gameplay 40-42 fps (the skipped draws now cost GPU time: 19 to 24 ms a frame). GPU passes recorded.

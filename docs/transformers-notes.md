@@ -435,3 +435,18 @@ the PC runs without it never made, so the shader library had no translation for 
 
 A player whose game makes a shader that none of these runs made still has it captured to `shader_capture/`; the
 console has not run this build yet.
+
+## The fourth console run: the pack's shaders on the console (2026-12-09, `console_run4`, on the user's word)
+
+The release NRO with the Unlocks Pack's 29 shaders (installer 8fbad4b), console_run1's toml (console_profile4.toml),
+the same 12 minutes, handheld clocks. Card files hashed before (matched), the toml put back after (matched); the new
+release NRO stays on the card. No crash, no new shader captured on the card.
+- **0 draws not drawn, 0 shaders missing** (run 3: 51 of 72 windows had skipped draws, 29 shaders missing).
+- The skipped draws cost GPU time: gameplay **50-60 fps to 40-42 fps**, GPU 15-20 ms to 23-25 ms a frame, render
+  thread 15 ms a frame (not the limit).
+- Where the GPU time goes (one 10 s window of gameplay, run 3 to run 4): the main 1280x704 color+depth pass 6.3 to
+  10.2 ms (619 to 650 draws a frame: about 30 more, the pack's); **the 320x352 color pass 6.0 to 6.4 ms for 17 draws
+  a frame** (in both runs; a quarter-size target, so a few very expensive draws); the 1280x736 pass 1.8 ms, resolves
+  1.7 ms, the 640x2048 shadow depth pass 0.3-0.7 ms.
+Logs: out/console_runs/console_run4 (renut_006.log, rex_profile.log, screenshots). The next GPU work starts with the
+320x352 pass and the pack's 30 draws in the main pass.
