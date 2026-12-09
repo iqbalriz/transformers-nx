@@ -488,3 +488,21 @@ handheld clocks, no crash; the card's toml put back (matched). Gameplay 38-51 fp
 Prepared, not run: out/console_runs/console_run6/console_profile6.toml (console_run4's toml with
 deadpool_frame_diag_at_s = 420: one gameplay frame's GPU time by pass and shader, its deko3d command trace and every
 draw and resolve, in logs/frame_diag_<time>.log).
+
+## The sixth console run: one gameplay frame's diagnostic (2026-12-09, `console_run6`, on the user's word)
+
+console_run4's NRO and toml with deadpool_frame_diag_at_s = 420 (a frame at 40.8 fps, GPU 24.4 ms, 206 timestamp
+marks); the card's toml put back (matched). logs: out/console_runs/console_run6/frame_diag_20261209_195009.log.
+- By pass: the main 1280x704 pass 10.7 ms (747 draws), resolves 4.6 ms, the 320x352 bloom pyramid 4.0 ms, the
+  1280x736 pass 1.7 ms. By shader: the pyramid's PS 407FB5BAE8EA547D 3.56 ms (16 draws), the pack's PS
+  A4F8FD7096E6C6EC 3.11 ms (21 draws), **"resolves | the clear after" 2.48 ms**, PS 8FA78E4975ED8B8F 2.37 ms (107
+  draws), resolves of the 1280x704 scene 0.72 + 0.32 ms, the shadow map's depth resolve 0.45 ms.
+- The pyramid's 16 rounds are each `PASS 320x352 fmt 11` / `DRAW` (a 3-vertex rectangle) / `RESOLVE` into level 0-4
+  of 82888080 with the clear flag / `CLEAR 320x352`: no barrier between rounds (34 fragment barriers in the frame,
+  none of them there), no MSAA, 1x. The clear takes about 155 us and the draw about 220 us (for about 20,000 pixels):
+  far more than their pixels need. ssasr_handover_pingpong is off in this port (its counters are the front buffer's
+  ssasr_scanout_rows_handover, about one a frame).
+- Every console run so far had renut_gpu_profile on (10 s, plus per-shader splits in runs 5 and 6). Each of its
+  timestamp marks is a point the GPU's work is timed at; with 64 of them in the pyramid alone, the small spans may be
+  partly the marks' own cost. The players' toml has renut_gpu_profile = 0.0 and the 10 s fps line prints without it,
+  so a run with the card's own toml measures what players get. Not run yet.
