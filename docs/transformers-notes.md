@@ -1051,3 +1051,27 @@ compiles.
 
 Not yet: a console run of use3 against run 14 (the user's word), the installer (its translator and uam from the base,
 then this NRO and its shader files), a release package.
+
+## The fifteenth console run: PGO 3 on the rebased tree (2026-12-10 20:56, the user: "Yes, console run")
+
+out/console_runs/console_run15: use3 (789c1c1b..., PGO 3 + LTO, master d99ac930), console_sync662's toml (run 13's with
+the sync662/ keys), handheld (charging this time), 12 minutes. renut_019.log: 0 error lines, 0 run-time compiles (the
+sync662/ cache was warm from console_sync662 and the training). The card has 8d985e9d and the user's toml (0c52eae4)
+back, both matched.
+
+| run (first 72 windows, 50 gameplay) | build | fps | render thread ms | us a draw | GPU ms | draws a frame | slowest |
+|---|---|---|---|---|---|---|---|
+| 14 (555c5ed0) | old base, PGO 2 + LTO | 56.02 | 9.37 | 8.25 | 16.67 | 1,136 | 50.62 |
+| **15 (789c1c1b)** | **base 662, PGO 3 + LTO** | **55.08** | **8.40** | **7.32** | **17.34** | 1,148 | **50.48** |
+| sync662 (66c99e52) | base 662, no PGO | 54.37 | 11.57 | 10.61 | 17.51 | 1,090 | 43.95 |
+
+From window 34 without window 42: run 14 56.63 fps, render 9.23, GPU 16.43; run 15 55.52, 8.32, 17.18.
+
+Reading: the render thread is 10 % lighter than 1.0.0's (11 % a draw); the GPU's mean is 0.67 ms (4 %) higher and the
+frame rate 1.7 % lower. The captured frames (420 s) are different moments of the fight (main pass 416 draws in run 14,
+670 here), but the shaders both frames drew cost the same a draw (3C6E4062... 7.0 against 7.0 us, 0E677538... 1,134 against
+1,147 us, A4F8FD70... 180 against 169 us, the full-screen passes within a few percent): the new translator's shaders
+are not costlier. The GPU difference is the windows' content and the session (runs 13 and 14, a session apart, differed
+by 0.23 ms), so one run each cannot say whether the rebased tree is a little slower, the same or a little faster: a run
+of 555c5ed0 in the same sitting would. What is certain: no frame-rate gain for this GPU-bound game, a lighter render
+thread, and nothing broken (0 errors, the picture as before in the screenshots).
