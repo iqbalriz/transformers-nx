@@ -115,7 +115,7 @@
 8218F1C8 3 console samples, 110 instructions, 7 direct callees
 8217C8E8 3 console samples, 40 instructions, 1 direct callees
 8228B918 3 console samples, 582 instructions, 7 direct callees
-8217E290 3 console samples, 52 instructions, 0 direct callees
+# transformers-nx (2026-12-10): 8217E290 taken out: src/cpu/transformers_crowd.cpp hooks it (the pedestrian slot search)
 8217CDA8 3 console samples, 86 instructions, 2 direct callees
 822CEA20 3 console samples, 54 instructions, 2 direct callees
 # transformers-nx (2026-12-09, step 6): the lines above from emu_profile1 (Ryujinx, 600 s, menus into the first

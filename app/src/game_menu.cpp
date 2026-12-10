@@ -492,6 +492,10 @@ std::vector<Setting> MakeSettings(const std::string& file) {
       steps.push_back(C(b > 0 ? "+" + std::to_string(b) : std::to_string(b), std::to_string(b), std::to_string(b)));
     add(T_BRIGHTNESS, "ssasr_brightness", false, std::move(steps), 5, Tr(H_BRIGHTNESS));  // 0
   }
+  // transformers-nx (2026-12-11, the user: "Keep it, drop LOD"): ambient pedestrians in percent of the game's own limit
+  // (src/cpu/transformers_crowd.cpp; blacklight_reswitch's crowd density for Prototype the model), 100 by default, live.
+  add(T_CROWD, "transformers_crowd_density", false,
+      {C("100 %", "100", "100"), C("75 %", "75", "75"), C("50 %", "50", "50"), C("25 %", "25", "25")}, 0, Tr(H_CROWD));
   add(T_RUMBLE, "input_rumble", false, on_off(), 0, Tr(H_RUMBLE), /*always_in_file=*/false);
   add(T_SMAA, "banjo_renut_smaa", false, on_off(), 0, Tr(H_SMAA));
   // katamari-nx (2026-11-24, the user: "Make sure 4xmsaa is on by default"): Katamari's default is 4x (its toml and

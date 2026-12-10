@@ -1125,3 +1125,222 @@ Tests:
 - test/check_release.py: the 5 release files the manifest names, in git HEAD too.
 
 Not done: the console with the page's files (the user's install), the rc package, pushes.
+
+## Open world and explosions; blacklight_reswitch's crowd cut (2026-12-10, the user: "still heavy on open world gameplay especially when there is explosion")
+
+The user's 1.1.0 session on the console left no log (the shipped toml has logging off), so it has no numbers yet.
+
+**blacklight_reswitch** (lemasterxar5, Prototype, GPL-3.0, on the same ultimate base), read through its public files:
+`prototype_crowd_density` (menu 100/75/50/25 %, default 50; the cvar's range 10-100) hooks the game's
+ai_SetMaxVehiclesAndPeds and ai_ResetMaxVehiclesAndPeds only to remember the game's own factors, then at each Swap
+writes game factor x percent into its AI manager's pedestrian and vehicle factors (manager pointer 0x82DAAC80, +1272
+and +1276). The game then spawns fewer people and cars, so the CPU work goes too, not only the draws. Its README
+still reports 24.7-24.9 fps (not 30) at 50 %, with a hand-written native of the crowd's CPU skinning. Its addresses
+are Prototype's: nothing carries over but the idea.
+
+**Transformers' side, a first look:** the image has cPedestrian (the error strings of "cPedestrian::SpawnOnPath" at
+0x82011FA4, used by sub_82595270, called from 8 places; "Invalid ped Type" at 0x82011234, used by sub_82624FF0).
+Not yet found: a cap or factor for pedestrians and cars. Explosions may cost the GPU (particles, debris, overdraw)
+more than the CPU: a run with the frame diagnostics in an open-world fight comes first, to know which a cut would help.
+Already in the menu: frame_cap "30 fps", and dynamic resolution (handheld on, docked off by default).
+
+## The seventeenth console run: an open-world fight by hand (2026-12-10 22:46, the user: "Yes, console run")
+
+out/console_runs/console_run17: 1.1.0 (a7d85498, installed from the page) with the shipped toml plus logging, the CPU
+sampler, renut_gpu_profile 2 s with counters and banjo_renut_diag_gpu_shaders (console_profile17.toml). Handheld,
+CPU 1020 MHz, GPU 460.8 MHz. About 9.5 minutes, the user playing in the open world with explosions. 0 error lines.
+The card's toml put back after (c50659fa, matched); the NRO untouched. deadpool_frame_diag_at_s = 300 wrote no
+frame diagnostic (no frame_diag file and no line about it in the log).
+
+Gameplay windows (48 x 10 s with 500+ draws a frame): 30.1 fps on average, 21.4-42.7 fps per window, 1 % lows mostly
+15-25 fps; 1,100-3,400 draws a frame (the first level's runs 14-16: ~1,100 and 55 fps). The GPU took 16-25 ms a frame
+and the render thread 7-14 ms: neither fills a 30-45 ms frame. The CPU sampler (reports 9-52, tools/profile_breakdown.py
+with E:\trpgo\use3\renut.map): **Main XThread 97.9 % CPU** (0 % waiting in the kernel), half in the game's own code
+(sub_822F3D30 6.4 %, sub_822DB610 3.1 %, sub_822DDCD8 2.8 %, sub_8222AA70 2.7 %, sub_822312A8 2.6 %, ... a long flat
+list in 0x821D0000-0x822FFFFF) and half in the runtime, of which the renderer's capture of draws on that thread
+(CaptureDelta 6.0 %, QueueDraw 2.3 %, QueuePrefetchedPlain 1.4 %); the render thread 34 %. A second game thread
+(XT@8255CCA0) runs sub_82562068 and sub_82564B88 (4.3 % and 2.1 % of all samples).
+
+Reading: the open world is held by the game's main thread, not the GPU. Frame time against draws a frame over the 48
+windows: 20.0 ms + 6.0 ms per 1,000 draws (r 0.54): more on screen, more of the main thread's work (the game's update
+and culling of what it draws, and the draws' capture). So a cut of what the game spawns (pedestrians, cars, debris),
+as blacklight_reswitch's crowd density does for Prototype, is aimed at the right thread; dynamic resolution and the
+GPU would not help here. A 30 fps cap would hold in the lighter windows but not below 30.
+Next: find Transformers' own caps or factors for pedestrians and cars (from cPedestrian, sub_82595270's callers),
+and what sub_822F3D30 and the other hot functions are.
+
+## Pedestrian caps (2026-12-10, the user: "Yes, find the caps")
+
+Read from the generated code and the image (out/renut_image.bin, base 0x82000000):
+
+- **The level script's commands** (a table of name and handler at 0x826D6478, 44 entries): `SETLEVELMAXPATHPEDS n`
+  (sub_82172AA0) stores min(n, 260) at *(0x82754134)+2816; `SETPEDDRAWDIST d` (sub_82172A60) stores d at +2808 and
+  d + 40 at +2812; `PEDPERCENTAGE <type> p` (sub_82174160) the mix of Civvy, Tramp, Police, Ambulance, Military, S7 and
+  Jumpsuit (floats at +2756...), not a density. The defaults (sub_8218CC60): max path pedestrians 260. In TRANS.DAT
+  (read locally, game data) one level script sets SETLEVELMAXPATHPEDS 10 and one SETPEDDRAWDIST 225; the rest keep 260.
+- **The slot search**, sub_8217E290(manager, kind): -1 when the manager's alive count (u16 at manager+42388) has reached
+  F x 310, F the float at 0x827AD3F0 (zero-initialised data, so set at run time; its writer not found yet: its other
+  readers, sub_82129D80 and sub_821386C0, use it like a per-frame step, so what F is stays open); kind 0 searches
+  slots 0..max-1 (max at *(0x82754028)+2816), kind 1 the 50 slots 260-309. Callers: sub_8218FB80, sub_8218FCC0,
+  sub_8218FE78. (A first try at the addresses said 0x8279D2B0: lis -32133 is 0x827B0000, so the base is 0x827AD2B0.)
+- **Cars:** "Traffic manager", "VehicleManager" and "cVehicleDD_Manager" strings (sub_820CCCA8, sub_820F0CF8,
+  sub_820F0D70, sub_821F17F0); no cap found yet.
+
+**The probe** (src/cpu/transformers_crowd.cpp, CMakeLists.txt): a hook of sub_8217E290 with two keys, both changing
+nothing by default: `transformers_crowd_probe_s` (log the inputs and answers every N seconds) and
+`transformers_crowd_density` (10-100, default 100: below 100 a kind-0 search is answered -1 once the alive count
+reaches that percent of the smaller of F x 310 and the level's max). sub_8217E290's bulk machine copy is taken out of
+app/src/cpu/hot/localized_bulk.txt (an in-place copy owns the symbol, so the hook never ran): codegen and
+post_codegen.py again (384 of 396 generated files unchanged). Note: post_codegen.py on a finished tree failed in
+dead_ctx_defs ("cannot restore"); a code generation first is the way, as building.md says.
+
+Ryujinx emu_crowd1 (copy still in place) and emu_crowd2 (hooked): 0 error lines, and no probe lines at all: the
+scripted run plays the Autobot base level, which has no pedestrians, so the search is never called there. The
+numbers need the open world: a console run played by hand. Everyday build with the density key: 2adf79dd.
+
+### Console run 18, session A (2026-12-11 00:0x, the user: "Yes, console run")
+
+out/console_runs/console_run18: the everyday build with the probe (2adf79dd, no LTO or PGO) and the run-17 toml plus
+transformers_crowd_probe_s 2.0, transformers_crowd_density 100; the user played the open world about 4-5 minutes.
+0 error lines, the keys loaded without a warning, the hook linked (its own sub_8217E290 beside __imp__ in the map),
+and **not one probe line**: sub_8217E290 was never called, not even at the level's start. So the 310-slot search
+and SETLEVELMAXPATHPEDS are not what fills the open world's streets (some other mode or level type uses them).
+22 gameplay windows: 26.0 fps, render thread 18.0 ms (the everyday build's, against ~12 in the release), GPU 20.2 ms,
+2,412 draws a frame. Session B (50 %) not run: the key could not act. The card has 1.1.0 (a7d85498) and the
+user's toml (c50659fa) back, both matched.
+
+What the profile showed running in the pedestrian area: sub_8218FA50, sub_8218F1C8, sub_8218EA28, sub_8217E0E0,
+sub_8217D7E0, sub_8218B6F0 and others in 0x8217-0x8219, and the cPedestrian class in 0x8258-0x825A (SpawnOnPath,
+sub_82595270, has 28 callers there: a state machine that places pedestrians back on paths). +42390 of the manager
+(pointer at 0x827543AC) is a frame counter for spreading updates, not a count.
+
+Next, if wanted: find the open world's own count from the population side (who creates cPedestrian objects and
+what stops it), with the profile's running functions as the start; or measure first whether pedestrians are
+the main thread's cost at all (their functions' share of the main thread's samples).
+
+## The open world's engine hot spots (2026-12-11, the user: "Engine hot spots")
+
+From run 17's profile (reports 9-52, Main XThread): 70.6 % of the thread is in 0x821A0000-0x822FFFFF, spread thin:
+the top 25 functions are 1-6 % each, all already machine copies. The shapes (instructions, vector, float, calls):
+
+- **sub_822F3D30, 6.4 %** (355 instructions, 26 calls): draws one model instance. It picks a level of detail from the
+  camera distance (thresholds, floats at +188, against the distance from sub_822cc108/sub_822cec00), fades by
+  distance (f29), then walks the model's parts (the list at the LOD entry) and each part's materials (linked
+  through +452) and submits each through sub_822F3A20, sub_822F3B08 or sub_822F3C58, plus one more pass per entry
+  of a light or shadow list (0x8283B900+60/+68). Visibility first through sub_822DDCD8 (2.8 %), unless the cached
+  answer at 0x82704938 is set. Its own time is pointer chasing per draw: it grows with the draws (6 ms per 1,000).
+- **sub_822DB610, 3.1 %** (2,481 instructions, 1,393 vector, 1 call): CPU vertex processing (vupkd3d128 unpacks of
+  packed vertices in unrolled loops; a stride or format switch on r6). A hand-written NEON form might halve it:
+  ~1.5 % of the thread.
+- The rest (sub_822DDCD8, sub_8222AA70, sub_822312A8, sub_822D6810, sub_82220FD8, sub_82227838...): 1-3 % each, a
+  mix of float math, vector math and calls: the scene's per-object update and draw path.
+- The renderer's own work on this thread: CaptureDelta 6.0 %, QueueDraw 2.3 %, QueuePrefetchedPlain 1.4 % (9.7 %),
+  the capture of each guest draw for the render thread.
+
+Reading: no single function holds the frame; the main thread's time grows with the number of instances and draws.
+The levers, largest first: fewer draws (a level-of-detail or draw-distance scale: changes the picture, the user's
+call), the renderer's capture cost per draw (ours, no change to the picture), and hand-written natives of single
+functions (1-3 % each).
+
+### The draw capture's cost on the main thread (2026-12-11, the user: "Draw capture cost")
+
+Run 17's profile (reports 9-52, Main XThread, 12,312 samples) by instruction, with E:\trpgo\use3's map and
+renut.stripped.elf (aarch64-none-elf-objdump):
+
+- **CaptureDelta, 735 samples (6.0 %)**, 0x29EDC0-0x2A25F4: the hottest instructions are the two 64-byte loads of the
+  compare of each chunk the game marked against the chain's last copy (0x29F2C8 78, 0x29F2CC 41, 0x29F2BC 40), just
+  after their prefetch loop (0x29F280-0x29F29C): misses the prefetch issued a few instructions earlier cannot hide.
+  The capture itself is lean: 240 bytes kept a draw, 2.0 chunks and 1.1 constant groups a delta, 1 device, 1 thread,
+  0 Begin*Vertices draws (so banjo_renut_deferred_chain has nothing to act on), the pool at 52 MB with 0 made or
+  deleted.
+- **QueueDraw, 289 samples (2.3 %)**: 0x2A3714 (65) after the loads of the new capture record's fields, 0x2A3778 (44)
+  after the chain lock's release (stlrb).
+- **QueuePrefetchedPlain, 180 samples (1.5 %)**: spread out, the largest 23.
+
+Reading: the pool already hands out the last freed records first, in batches, and prefetches the next record for
+writing (ports of sa2-nx, bangaio-nx, ssasr-nx, deadpool-nx, pgr4-nx; off-by-default.md lists the tried and
+rejected ones: renut_ring_prefetch_whole_delta +0.2 %, renut_capture_give_readonly +1.0 %, renut_chain_resume
++0.84 %). What is left is the records' and the device's lines moving between the game thread's core and the render
+thread's, which the hand-over of draws between two threads brings. A further gain looks like a fraction of a
+millisecond in a 33 ms frame, for a change in code several ports have tuned: not started. No change made.
+
+### Correction (2026-12-11): the appended keys of runs 17 and 18 were never read
+
+The keys added at the end of the run tomls went under the toml's last table, `[input_p2]`, so the game never read
+them: in run 17 renut_gpu_profile_counters, banjo_show_fps and deadpool_frame_diag_at_s (hence no frame diagnostic);
+in run 18 also transformers_crowd_probe_s and transformers_crowd_density; in Ryujinx emu_crowd1, emu_crowd2 and the
+first emu_lod50 the same. So **"sub_8217E290 is never called in the open world" is not shown**: the probe was off.
+Run 17's own numbers stand (the keys replaced in place, log_level and the profiles, were read). From now on the run
+tomls are written with the keys before the first table (scratchpad toml_keys.py: top-level, same-named lines
+replaced).
+
+## Level of detail (2026-12-11, the user: "Yes, try LOD scale")
+
+**How sub_822F3D30 chooses** (the generated code; constants from the image: 0x82005390 = 0.0, 0x82005590 = 0.5):
+the instance (r3) points to its model at +8; the centre of the model's box ((+128 + +144) x 0.5) is put through the
+instance's matrix (r4) and its squared length f is the squared distance to the camera (the fade compares the same f
+with squared fade distances from a table at +12 of *(*(instance)+272) and takes a square root). The model's table at
+*(model+188) holds squared distances, largest first, ending with 0.0; the level is the first i with table[i] <= f,
+so index 0 is the farthest, simplest one, and the parts list is *(model+176) + 12 i. A table starting with 0.0 has
+one level. When the global at 0x82847274 is not 0 (zero-initialised; a debug switch), every model takes the level of
+that index instead.
+
+**The setting:** `transformers_lod_distance` (25-100, default 100 = nothing changes; src/cpu/transformers_lod.cpp)
+scales each table once, as it is first drawn, by (percent / 100)^2, so each switch happens at that percent of its
+distance. It sits in front of sub_822F3D30's machine copy through TryCustomOverride (src/cpu/hot/transformers_overrides.h,
+included by banjo_hot_prelude.h), so the copy stays; at 100 it costs one load and a branch a draw. A census line
+every 10 s counts why draws were left alone.
+
+**Ryujinx** (the scripted run, the Autobot base level): emu_lod100 (off) 0 errors; emu_lod50b 0 errors, and every
+model draw of the level (6,000-100,000 every 10 s) has a one-level table: nothing to scale there, so no change. Whether
+the open world's models have levels is the console's to show (the census line at 50 %).
+
+### Console run 19: the open world with LOD 50 % and the pedestrian probe (2026-12-11, the user: "Yes, console run")
+
+out/console_runs/console_run19: the everyday build 4fc5bf85 (no LTO or PGO), the card's toml with the keys at the top
+level (toml_run19.toml: logging, the profiles, banjo_show_fps, transformers_lod_distance 50,
+transformers_crowd_probe_s 2, transformers_crowd_density 100). The user played the open world. 0 error lines.
+43 gameplay windows: 26.3 fps, render thread 18.1 ms, GPU 19.7 ms, 2,542 draws a frame (run 18 A, the same build type
+with nothing on: 26.0, 18.0, 20.2, 2,412). The card has 1.1.0 (a7d85498) and c50659fa back, both matched.
+
+**Level of detail: nothing to scale.** Every model draw of the session had a one-level table (about 190,000-400,000
+every 10 s, ~1,000 a frame; 0 tables scaled). This game's models do not use sub_822F3D30's distance levels, so a
+level-of-detail setting cannot help here.
+
+**Pedestrians: the search does run in the open world** (191 probe lines; run 18 said otherwise only because its keys
+were not read). Manager FEFABA70; alive median 115, 90th percentile 213, most 262; the level's max 260. The factor F
+at 0x827AD3F0 moves while playing: 1.0 in 73 lines, under 0.5 in 88 (down to 0.167, a limit of 52), so the game
+already holds back new pedestrians at times (16,227 path searches, 12,868 refused by its own limit). Pedestrians
+already alive above a lowered limit stay; only new ones are refused. So `transformers_crowd_density` has a real
+limit to scale: percent x min(F x 310, the level's max).
+
+### Console run 20: crowd density 100 % against 40 % (2026-12-11, the user: "Yes, console run")
+
+out/console_runs/console_run20: the test build 4fc5bf85 in two sessions of the same open-world route, the toml's keys
+at the top level (logging, the profiles, banjo_show_fps, transformers_crowd_probe_s 2) with
+transformers_crowd_density 100 (a100) and 40 (b40). 0 error lines in both. The card has 1.1.0 (a7d85498) and
+c50659fa back, both matched.
+
+| session | windows | fps (lowest window) | 1 % low | render ms | GPU ms | draws | alive: median / 90th / most |
+|---|---|---|---|---|---|---|---|
+| a100 | 39 | 26.5 (17.7) | 18.6 | 17.8 | 19.9 | 2,483 | 126 / 249 / 262 |
+| b40 | 35 | 27.7 (18.4) | 19.0 | 17.0 | 18.5 | 2,343 | 77 / 104 / 108 |
+
+At 40 % the key refused 16,539 of 18,735 path searches; the pedestrians alive fell by 40 % at the median and 58 % at
+the 90th percentile, the draws by 6 %, and the frame rate rose 4.5 % (37.7 to 36.1 ms a frame). Two sessions by hand
+differ in what was on screen, so the gain is a few percent either way. Reading: the crowd is a small part of the
+open world's cost; the main thread's time is the rest of the scene (the engine's per-object work, run 17).
+
+## Crowd density in the game menu; the level-of-detail setting taken out (2026-12-11, the user: "Keep it, drop LOD")
+
+- **Taken out:** transformers_lod_distance (src/cpu/transformers_lod.cpp, src/cpu/hot/transformers_overrides.h and
+  banjo_hot_prelude.h's include): run 19 showed no model with more than one level.
+- **Kept:** src/cpu/transformers_crowd.cpp, its hook of sub_8217E290 (its bulk copy stays out of localized_bulk.txt).
+  `transformers_crowd_density` is live now (no kInitOnly; read at every search) and has a game menu row, "Crowd
+  density", 100 / 75 / 50 / 25 %, default 100, under Brightness (game_menu.cpp; T_CROWD and H_CROWD in the twelve
+  languages, game_menu_text.h). Applied at once to new pedestrians; those alive stay. The probe key stays, off.
+- **Ryujinx** emu_crowdmenu (the everyday build 5fb2e75c, the defaults): 0 error lines, the same 12 info lines of the
+  depth hand-over as before, the captures the same scenes as emu_lod100's (the differences are moments: the intro
+  movie's frame and Optimus' place; capture 020 within 0.53 of 255).
+- Not yet: the row seen on the console, and a release build. The release NRO is PGO + LTO: with this tree changed
+  (a new hook, one copy fewer, a menu row) its profile is to be trained again before a 1.1.1 (the PGO rule).

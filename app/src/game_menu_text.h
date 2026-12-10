@@ -23,6 +23,8 @@ enum MenuText : int {
   // ssasr-nx (2026-11-28, the user: "an option in the games config in game menu to adjust the gamma"):
   // ssasr_brightness
   T_BRIGHTNESS, H_BRIGHTNESS,
+  // transformers-nx (2026-12-11, the user: "Keep it"): transformers_crowd_density
+  T_CROWD, H_CROWD,
   kMenuTextCount
 };
 
@@ -86,6 +88,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Brightness",
         "Darkens (below 0) or brightens (above 0) the picture's midtones; black and white stay as they are. 0: the game's own look. Applied at once.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "Crowd density",
+        "Pedestrians in the streets, in percent of the game's own number (100 %: as on the Xbox 360). Fewer: a little less work for the CPU. Applied to new pedestrians at once.",
     },
     {  // French
         "Paramètres", "Succès", "Commandes J%d",
@@ -137,6 +142,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Luminosité",
         "Assombrit (sous 0) ou éclaircit (au-dessus de 0) les tons moyens de l'image ; le noir et le blanc ne changent pas. 0 : l'aspect d'origine du jeu. Appliqué immédiatement.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "Densité de la foule",
+        "Piétons dans les rues, en pourcentage du nombre prévu par le jeu (100 % : comme sur Xbox 360). Moins : un peu moins de travail pour le processeur. S'applique aussitôt aux nouveaux piétons.",
     },
     {  // German
         "Einstellungen", "Erfolge", "Steuerung S%d",
@@ -189,6 +197,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Helligkeit",
         "Dunkelt die Mitteltöne des Bildes ab (unter 0) oder hellt sie auf (über 0); Schwarz und Weiß bleiben unverändert. 0: das Originalbild des Spiels. Wird sofort übernommen.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "Menschendichte",
+        "Fußgänger auf den Straßen, in Prozent der Anzahl des Spiels (100 %: wie auf der Xbox 360). Weniger: etwas weniger Arbeit für die CPU. Gilt sofort für neue Fußgänger.",
     },
     {  // Italian
         "Impostazioni", "Obiettivi", "Comandi G%d",
@@ -241,6 +252,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Luminosità",
         "Scurisce (sotto 0) o schiarisce (sopra 0) i toni medi dell'immagine; il nero e il bianco restano invariati. 0: l'aspetto originale del gioco. Applicato subito.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "Densità della folla",
+        "Pedoni per le strade, in percentuale del numero previsto dal gioco (100%: come su Xbox 360). Meno: un po' meno lavoro per la CPU. Si applica subito ai nuovi pedoni.",
     },
     {  // Spanish
         "Ajustes", "Logros", "Controles J%d",
@@ -292,6 +306,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Brillo",
         "Oscurece (por debajo de 0) o aclara (por encima de 0) los tonos medios de la imagen; el negro y el blanco no cambian. 0: el aspecto original del juego. Se aplica al instante.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "Densidad de peatones",
+        "Peatones en las calles, en porcentaje del número del juego (100 %: como en Xbox 360). Menos: algo menos de trabajo para la CPU. Se aplica al instante a los nuevos peatones.",
     },
     {  // Polish
         "Ustawienia", "Osiągnięcia", "Sterowanie G%d",
@@ -342,6 +359,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Jasność",
         "Przyciemnia (poniżej 0) lub rozjaśnia (powyżej 0) półtony obrazu; czerń i biel pozostają bez zmian. 0: oryginalny wygląd gry. Stosowane od razu.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "Gęstość tłumu",
+        "Przechodnie na ulicach, w procentach liczby przewidzianej przez grę (100%: jak na Xbox 360). Mniej: nieco mniej pracy dla procesora. Działa od razu dla nowych przechodniów.",
     },
     {  // Russian
         "Настройки", "Достижения", "Управление И%d",
@@ -392,6 +412,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Яркость",
         "Затемняет (ниже 0) или осветляет (выше 0) средние тона изображения; чёрный и белый не меняются. 0 — исходный вид игры. Применяется сразу.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "Плотность толпы",
+        "Пешеходы на улицах, в процентах от числа, заданного игрой (100 %: как на Xbox 360). Меньше: чуть меньше работы для процессора. Сразу действует на новых пешеходов.",
     },
     {  // Portuguese
         "Configurações", "Conquistas", "Controles J%d",
@@ -443,6 +466,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Brilho",
         "Escurece (abaixo de 0) ou clareia (acima de 0) os tons médios da imagem; o preto e o branco não mudam. 0: o visual original do jogo. Aplicado na hora.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "Densidade da multidão",
+        "Pedestres nas ruas, em porcentagem do número do jogo (100%: como no Xbox 360). Menos: um pouco menos de trabalho para a CPU. Aplicado na hora aos novos pedestres.",
     },
     {  // Japanese
         "設定", "実績", "P%d 操作",
@@ -486,6 +512,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "明るさ",
         "画像の中間調を暗く（0未満）または明るく（0より上）します。黒と白は変わりません。0：ゲーム本来の見た目。すぐに反映されます。",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "通行人の密度",
+        "街の通行人の数を、ゲーム本来の数に対する割合で指定します（100%：Xbox 360と同じ）。少ないほどCPUの負荷がわずかに減ります。新しく現れる通行人にすぐ適用されます。",
     },
     {  // Korean
         "설정", "도전 과제", "P%d 조작",
@@ -529,6 +558,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "밝기",
         "화면의 중간 톤을 어둡게(0 미만) 또는 밝게(0 초과) 합니다. 검은색과 흰색은 그대로입니다. 0: 게임 원래의 화면. 바로 적용됩니다.",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "행인 밀도",
+        "거리의 행인 수를 게임 원래 수에 대한 비율로 정합니다(100%: Xbox 360과 동일). 적을수록 CPU 부담이 조금 줄어듭니다. 새로 나타나는 행인에게 바로 적용됩니다.",
     },
     {  // Chinese (Simplified)
         "设置", "成就", "P%d 操作",
@@ -569,6 +601,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "亮度",
         "调暗（低于 0）或调亮（高于 0）画面的中间色调；黑色和白色保持不变。0：游戏原本的画面。立即生效。",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "行人密度",
+        "街上行人的数量，按游戏原有数量的百分比（100%：与 Xbox 360 相同）。越少，CPU 的负担略微减轻。立即应用于新出现的行人。",
     },
     {  // Chinese (Traditional)
         "設定", "成就", "P%d 操作",
@@ -609,6 +644,9 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "亮度",
         "調暗（低於 0）或調亮（高於 0）畫面的中間色調；黑色和白色保持不變。0：遊戲原本的畫面。立即生效。",
+        // transformers-nx (2026-12-11): T_CROWD, H_CROWD
+        "行人密度",
+        "街上行人的數量，按遊戲原有數量的百分比（100%：與 Xbox 360 相同）。越少，CPU 的負擔略微減輕。立即套用於新出現的行人。",
     },
 };
 

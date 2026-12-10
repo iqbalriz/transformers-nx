@@ -269,6 +269,8 @@ set(RENUT_SOURCES
     # transformers-nx (2026-12-09): this game's player is the same XMedia WMV9 wrapper: Kane & Lynch's hook at this
     # game's addresses (docs/transformers-notes.md, "Movies").
     src/cpu/transformers_wmv_ffmpeg.cpp
+    # transformers-nx (2026-12-10): a probe of the pedestrian limits (src/cpu/transformers_crowd.cpp, off by default).
+    src/cpu/transformers_crowd.cpp
     # katamari-nx: the native copies of hot game functions (banjo_hot_guest.cpp and its shards), from this game's PC
     # profile (docs/katamari-notes.md, "Hot functions"): src/cpu/hot/localized.txt and hand.txt.
     src/cpu/banjo_hot_guest.cpp
