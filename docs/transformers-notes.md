@@ -1094,3 +1094,34 @@ Reading: 1.0.0's own GPU time moved by 0.47 ms between the two sittings (14 -> 1
 In the same sitting the rebased build is 1.0 % lower in fps with 3.9 % more draws a frame in its windows (the script's
 fights differ from run to run), 2.6 % less GPU time a draw and 10 % less render-thread time a frame. Within what one
 run each can show, the two are the same speed for the player; the rebased tree is lighter on the CPU.
+
+## 1.1.0 and the installer (2026-12-10 21:3x, the user: "Yes, update installer")
+
+**The NRO's version.** 1.1.0 (app/CMakeLists.txt VERSION). The trained build (use3, 789c1c1b) was not relinked:
+nacptool with 1.1.0 and elf2nro on use3's renut.stripped.elf with the same icon, in E:\trpgo\use3_v110. The same steps
+with 1.0.0 give 789c1c1b byte for byte; the 1.1.0 NRO (a7d85498..., 65,628,412 bytes) has the same code part (its first
+65,593,344 bytes) and one byte else (the version). The PGO rule holds: the code is the trained build's.
+
+**The installer** (transformers-nx-installer 152a27b, not pushed):
+- py/ and release/shader_common.h from this tree (tools/sync_from_base.py --base transformers-nx): deko3d_glsl.py,
+  deko3d_glsl_opt.py, early_alpha.py and shader_common.h changed with the base.
+- wasm/renut_hlsl and wasm/uam rebuilt from this tree (EMSDK E:/tools/emsdk; uam with the VS 2022 Build Tools CMake in
+  a fresh build folder: CMake 4.4's FindThreads failed in the old one).
+- lib/variants.js CACHE_TAG uam110-sw8-bnx7 (kCacheTag since base port 612).
+- tools/make_release.py as for 1.0.0 with --nro use3_v110\renut_1.1.0.nro --version 1.1.0: 267 shaders (61 in
+  default.xex, 206 in the NRO), 3,589 pipelines, 1,205 stage variants.
+
+Tests:
+- test/full_node.mjs (game, Title Update 1, Unlocks Pack, --reference): 61 shaders, 1,467 variants in 21 s; the
+  reference files written into the manifest (deko3d_glsl.bin 5cf01b93, deko3d_shaders.bin bc2ef755). 19 of 61 GLSL
+  files the native chain's byte for byte (1.0.0: 0 of 61; the rest differ by DXC's version, as the test says).
+  test/check_zip.py: OK. The zip deleted.
+- Ryujinx emu_page11: the 1.1.0 NRO with the page's own deko3d_glsl.bin, DKSH cache and pipeline list on the emulated
+  SD (its own files saved in out/emu_sd_saved/before_page11 and put back after): "DKSH cache: 1467 variants"
+  (the bnx7 tag accepted), 0 run-time compiles, 0 error lines, title to gameplay, the same picture as emu_sync662b.
+- The browser pane (test/browser.html?movies=0, twice): the shaders "the same as the release's reference build",
+  then serve.py stopped answering the zip's writes at 2.5-2.7 GB (ERR_CONNECTION_TIMED_OUT; the server answered
+  again after). The packing code is 1.0.0's, which passed there; not completed this time.
+- test/check_release.py: the 5 release files the manifest names, in git HEAD too.
+
+Not done: the console with the page's files (the user's install), the rc package, pushes.
