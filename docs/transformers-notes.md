@@ -838,3 +838,16 @@ change (it builds on a diagnostic of this port's). All four apply to a copy of t
 line offsets only, and the patched draw.cpp, textures.cpp, surfaces.cpp and present.cpp pass -fsyntax-only with the
 Switch build's flags (draw.cpp's four device-layout static_asserts fail the same way on the unpatched base when it is
 compiled against this port's XDK headers). Not built or run as the base's own game.
+
+## "Game" precision shipped, and PGO trained again (2026-12-10, the user: "keep Game precision")
+
+The build shipped "High" since 2026-12-09 (the corner copies' workaround). Ryujinx emu_pgo_game1 (the PGO + LTO NRO
+c18fc88a with `renut_post_process_precision = "Game"` from emu_levels_game.toml, the page's caches on the emulated SD
+for the run, put back after): the bloom pyramid's targets in format 20 as in emu_levels_game, no corner copies in the
+gameplay frames, 0 error lines. Commit 0a447d67 makes "Game" the compiled default (app/transformers_switch_defaults.toml);
+89e13d4e says so in dist/switch/README.txt (and gives the console's measured frame rate).
+
+The profile is trained with the settings the build ships with (the porting prompt's step 9), so this is a new training
+round on the tree of 89e13d4e: instrumented build E:\trpgo\gen2 (profile folder E:/trpgo/pgo-inplace2), renut.nro
+82,743,048 bytes, sha256 c717b96c..., `renut_post_process_precision = "Game"` in its built-in settings (gen1's has
+"High"). The console was off the network when it was to go on the card (2026-12-10 14:1x).
