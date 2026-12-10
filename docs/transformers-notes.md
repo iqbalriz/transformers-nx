@@ -804,3 +804,11 @@ lines: 25.9 -> 19.3 ms a frame in the strips-on halves). The GPU is still the li
 thread), so the frame rate gains less: +3.0 %, the slowest window +5.5 %. The A/B 452 halves in this run: strips on
 13.58 ms of GPU against 14.18 off (-4.2 %), as in run 12. Exact: compiler work only (-ffp-contract=off at the link,
 BLUR_FPCR_ONE_MODE as trained and shipped).
+
+**The installer's release (2026-12-10, on the user's word):** release/transformers-nx.nro is run 13's PGO + LTO NRO
+(c18fc88a..., 61,058,824 bytes), manifest.json's nro_sha256 with it. test/full_node.mjs with the title update and
+the DLC, then test/check_zip.py against the extracted game and update: OK (1,630 game files right, the title update
+right, deko3d_glsl.bin and deko3d_shaders.bin the reference build's; the zip's NRO c18fc88a). The test zip is deleted.
+To rebuild this NRO: `set BUILD_DIR=E:\trpgo\use1` (a path without spaces) and tools\build_switch_release.bat with
+`CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace` (a copy of pgo-inplace/); train again after a change to
+the draw path or the machine copies (docs/building.md).
