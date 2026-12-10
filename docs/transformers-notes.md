@@ -918,3 +918,16 @@ and 5 finished: 4,400,679,718 bytes in 70 s, the shaders in 18 s ("the same as t
 LZ4 1,412 MB in 19 s; test/check_zip.py OK on both (1,630 game files, the title update, the reference build's
 deko3d files, the NRO 555c5ed0). The page in a browser works end to end; the failures were the test server's.
 Handed off: ../out/base-handoff.md entry 7 and handoff7_installer_serve_backlog.patch. The zips deleted.
+
+## H.265 movies on the console's NVDEC (console_hevc1, 2026-12-10 16:26, handheld)
+
+The intro movie re-encoded in the browser (test/movie_browser.html, as the page does for a player who ticks H.265:
+5,781,784 to 2,229,784 bytes, movie_check.mjs OK, PSNR 56 dB) put in place of the card's game_root/FMV/USA/
+Activision_Logo.wmv, with the shipped NRO 555c5ed0 and the package's configs/renut.toml (log on, no input_script).
+The user: "logo played fine". renut_017.log: "an H.265 movie: hevc 1280x720 on NVDEC (nvtegra)"; "movie closed
+(H.265): 311 frames, 311 decoded by NVDEC, 0 not, 0 damaged"; 3.06 ms a frame decoding (2.99 in nxvideo) and 1.01 ms
+copying, NVDEC and VIC at 979 MHz. The game's WMV3 movies after it, on FFmpeg in software, took 8.7-15.5 ms a frame
+(one of them logged 2 damaged frames of 3,655, the WMV3 path, not this test). The VFS index was not used (the SD's
+movie size differed from the index the original made), as expected: the installer writes its index from the files it
+packs. No errors. The card put back and checked by hash: transformers.toml 0c52eae4 (the user's), the NRO 8d985e9d,
+Activision_Logo.wmv 208deb8f (the original). The H.265 movie deleted; the log kept in out/console_runs/console_hevc1.
