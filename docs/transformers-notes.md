@@ -909,3 +909,12 @@ Servers from the session's launch.json (serve.py with --test-files ../game, --te
   closed") as the packers started. The PC had 8 GB of 31.8 free (other programs: Chrome 9.2 GB, an emulator 4.8 GB),
   so the pane most likely ran out of memory. Not finished; the partial zip deleted. test/full_node.mjs runs the same
   worker code to a checked zip (above); what only a browser adds is its file reading and download, not tried to the end.
+
+**The full flow, again (2026-12-10 16:1x-16:2x, 21 GB free).** Run 3 failed the same way ("Failed to fetch" at 4.0 GB,
+nothing in the server's log): not memory. No local-port shortage either (64,511 dynamic ports, no TIME_WAIT). The cause
+is serve.py's listen backlog of 5 (socketserver's default) against the workers' bursts of HTTP/1.0 connections: with
+a backlog of 128 (a wrapper, then transformers-nx-installer 4th commit "serve.py: a listen backlog of 128") runs 4
+and 5 finished: 4,400,679,718 bytes in 70 s, the shaders in 18 s ("the same as the release's reference build"), TRANS.DAT
+LZ4 1,412 MB in 19 s; test/check_zip.py OK on both (1,630 game files, the title update, the reference build's
+deko3d files, the NRO 555c5ed0). The page in a browser works end to end; the failures were the test server's.
+Handed off: ../out/base-handoff.md entry 7 and handoff7_installer_serve_backlog.patch. The zips deleted.
