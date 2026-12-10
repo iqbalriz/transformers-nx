@@ -893,3 +893,19 @@ NRO, the source snapshot of 4911d27c (with the profile trained with "Game"), PAC
 rc2; no game data, no personal detail (checked). To rebuild this NRO: `set BUILD_DIR=E:\trpgo\use2` and
 tools\build_switch_release.bat with `CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace2` (or a copy of
 pgo-inplace/, which holds the same profile).
+
+## The installer page in a browser (2026-12-10, the Claude desktop app's browser pane, Chromium)
+
+Servers from the session's launch.json (serve.py with --test-files ../game, --test-packages the title update's folder,
+--test-out under ../out; 127.0.0.1 only). The page itself loads at http://127.0.0.1:8193/.
+
+- **test/movie_browser.html** (FMV/USA/Activision_Logo.wmv, fraction 0.35): "H.265 encoder: true"; 5,781,784 to
+  2,229,784 bytes, 311 frames, 1,483 kbit/s, 1 s. test/movie_check.mjs (FFMPEG=C:/ProgramData/chocolatey/bin/ffmpeg.exe):
+  OK, 311 frames, 28 audio objects the same, PSNR y 55.5 dB on average (min 48.5). The output deleted.
+- **test/browser.html?movies=0** (the page's whole flow, as the page's default with H.265 unticked): the title update
+  read from its package (1 file), 61 shaders, the 1,467 variants compiled in 23 s on 11 threads ("the same as the
+  release's reference build"), the packing started. Run 1 failed at 3.0 GB of the zip, packing TRANS.DAT ("stream
+  error: Failed to fetch"; the server logged no error, every request it saw answered); run 2's pane closed ("target
+  closed") as the packers started. The PC had 8 GB of 31.8 free (other programs: Chrome 9.2 GB, an emulator 4.8 GB),
+  so the pane most likely ran out of memory. Not finished; the partial zip deleted. test/full_node.mjs runs the same
+  worker code to a checked zip (above); what only a browser adds is its file reading and download, not tried to the end.
