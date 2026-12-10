@@ -1075,3 +1075,22 @@ are not costlier. The GPU difference is the windows' content and the session (ru
 by 0.23 ms), so one run each cannot say whether the rebased tree is a little slower, the same or a little faster: a run
 of 555c5ed0 in the same sitting would. What is certain: no frame-rate gain for this GPU-bound game, a lighter render
 thread, and nothing broken (0 errors, the picture as before in the screenshots).
+
+## The sixteenth console run: 1.0.0 again, in run 15's sitting (2026-12-10 21:16, the user: "Yes, run 1.0.0 now")
+
+out/console_runs/console_run16: 555c5ed0 (1.0.0) with run 14's toml unchanged (the card's own shader files), handheld,
+charging, 20 minutes after run 15. renut_020.log: 0 error lines. The card has 8d985e9d and the user's toml back,
+both matched.
+
+| run (first 72 windows, 50 gameplay) | fps | render thread ms | us a draw | GPU ms | GPU us a draw | draws a frame | slowest |
+|---|---|---|---|---|---|---|---|
+| 14 (555c5ed0, its own day) | 56.02 | 9.37 | 8.25 | 16.67 | 14.67 | 1,136 | 50.62 |
+| **16 (555c5ed0, this sitting)** | **55.62** | **9.37** | **8.49** | **17.14** | **15.51** | 1,105 | 49.34 |
+| **15 (789c1c1b, this sitting)** | **55.08** | **8.40** | **7.32** | **17.34** | **15.10** | 1,148 | 50.48 |
+
+From window 34 without window 42: run 16 56.09 fps, render 9.19, GPU 17.02; run 15 55.52, 8.32, 17.18.
+
+Reading: 1.0.0's own GPU time moved by 0.47 ms between the two sittings (14 -> 16), most of what run 15 seemed to lose.
+In the same sitting the rebased build is 1.0 % lower in fps with 3.9 % more draws a frame in its windows (the script's
+fights differ from run to run), 2.6 % less GPU time a draw and 10 % less render-thread time a frame. Within what one
+run each can show, the two are the same speed for the player; the rebased tree is lighter on the CPU.
