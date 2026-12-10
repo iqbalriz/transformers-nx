@@ -41,13 +41,15 @@ The built-in settings
   the TV), no MSAA and no SMAA by default. The Xbox 360 drew the game with 2x MSAA; msaa_level = 2 in
   transformers.toml gives that back at a GPU cost. The game menu (hold A+B+X+Y+L+R together) turns on MSAA, SMAA or
   docked dynamic resolution if you want them.
-- The post-processing targets are drawn at "High" precision (renut_post_process_precision): the "Game" setting
-  breaks this game's bloom (a copy of the bloom pyramid shows in the top-left corner).
+- The post-processing targets are drawn at the Xbox 360's own 8 bits (renut_post_process_precision = "Game"). Each
+  of the bloom pyramid's mip levels has its own texture, as on the console. renut_post_process_precision = "High"
+  in transformers.toml gives 16-bit targets instead.
 - Up to 60 fps (frame_cap = "60"): 60 where the console keeps up, else below it. The game's own cap is 30 fps
   (frame_cap = "Game"): a steadier pace.
 - The movies (FMV/, WMV3) are decoded by FFmpeg on the host, picture for picture the game's own decoder's
   (checked: 120 pictures, 0 samples different).
-- Not measured on a console yet.
+- On the console (handheld, the Unlocks Pack installed): about 56 fps in gameplay, 60 in the menus; the GPU is the
+  limit.
 
 A console profile
 -----------------
