@@ -36,7 +36,8 @@ banjo_renut_diag_gpu_shaders = true
 
 # In-run A/B: each listed renderer target is switched off and on for banjo_renut_ab_s seconds each; the 10 s report
 # has a "[renut A/B]" line per target with its halves. Target 1 (banjo_renut_precise_barriers, a Vulkan-only key) does
-# nothing on the Switch: the control. Add the targets to measure before it, e.g. "45,47,1".
+# nothing on the Switch: the control. Add the targets to measure before it, e.g. "45,47,1". This port's own:
+# 451 (transformers_renut_level_textures) and 452 (transformers_renut_tiled_strips), e.g. "451,452,1".
 banjo_renut_ab_targets = "1"
 banjo_renut_ab_s = 30
 
