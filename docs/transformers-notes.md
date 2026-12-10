@@ -931,3 +931,23 @@ copying, NVDEC and VIC at 979 MHz. The game's WMV3 movies after it, on FFmpeg in
 movie size differed from the index the original made), as expected: the installer writes its index from the files it
 packs. No errors. The card put back and checked by hash: transformers.toml 0c52eae4 (the user's), the NRO 8d985e9d,
 Activision_Logo.wmv 208deb8f (the original). The H.265 movie deleted; the log kept in out/console_runs/console_hevc1.
+
+## The cover art as the icon, and rc4 (2026-12-10 16:3x)
+
+The user gave the icon: transformers\icon.png (1024x1024 RGB, no text chunks). Scaled with ffmpeg (lanczos, no
+metadata) to tools/switch/icon/transformers_icon.jpg (256x256 baseline JPEG 4:2:0, git-ignored as before; the stand-in
+kept beside it as transformers_icon_standin.jpg) and to the installer's icon.png (256x256).
+
+The NRO was not relinked: elf2nro packs the icon after the link (the POST_BUILD of app/CMakeLists.txt). elf2nro on
+E:\trpgo\use2's renut.stripped.elf and renut.nacp with the stand-in icon gave 555c5ed0 again, byte for byte; with the
+cover, E:\trpgo\use2_icon\renut.nro 27aa58eb (61,065,468 bytes): the NRO's code part (its first 61,030,400 bytes)
+equal to 555c5ed0's, only the asset section (the icon) differs. So the PGO rule holds: the code is the trained build's.
+
+- Installer 521e33f: icon.png, release/transformers-nx.nro 27aa58eb, manifest nro_sha256, README. The page shows it.
+- ..\builds\2026-12-10_1634_rc4 (tools/package_switch.ps1 -Name rc4 -Build E:\trpgo\use2_icon, the ELF and
+  CMakeCache.txt copied in from use2): the NRO 27aa58eb, transformers.toml = renut_play.toml, 223 MB, no personal
+  details, no game data.
+- The card keeps 8d985e9d (the user's); the new icon shows on the console once the user installs rc4 or the page's zip
+  (the user's Home-menu forwarder has its own icon).
+- Not done: this repository's README.md is still the base's (no docs/icon.jpg); kanelynch-nx's pgr3-nx form is the
+  model, before any push.
