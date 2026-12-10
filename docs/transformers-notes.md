@@ -990,3 +990,38 @@ Not done, and the user's to start:
 - PGO: the profile of 1.0.0 is stale for this tree (the PGO rule). A new training session is needed before a release;
 - the installer: the new XenosRecomp changes the shaders, so its py/ and wasm translator need the base's
   (ports 569, 590, 612, 634) before a page could serve this build.
+
+## console_sync662: the rebased tree on the console (2026-12-10 18:31, the user: "Yes, console run")
+
+The NRO: app/out/switch-release of ultimate-662 (66c99e52..., 62,736,636 bytes; release shaders, no PGO, no LTO, as
+run 12's), handheld, console_run13's toml (A/B 452 kept, frame capture at 420 s) with two keys: the new
+`transformers_deko3d_files_folder = "sync662"` and `renut_pipeline_list = "sync662/pipeline_list.bin"`.
+
+Why the folder: the new XenosRecomp and uam make another shader package and another DKSH cache, and autopilot reads
+only text files, so the player's deko3d_glsl.bin (1,110,408 bytes) and 7 MB cache could not be saved and put back.
+The key (banjo_renut_deko3d.cpp, "" by default: beside the NRO, as before) puts the package, the DKSH cache and
+deko3d.log in a folder of their own; the pipeline list has its own key already. sync662/ on the card: this build's
+package, the installer's pipeline list (release/pipeline_list.bin) and the DKSH cache emu_sync662c built with this NRO
+(848,244 bytes). Checked first in Ryujinx (emu_sync662c, 300 s): all three in sync662/, the SD's own files unchanged.
+After the run: the card's NRO (8d985e9d) and the user's toml (0c52eae4) back, both matched; the player's package,
+cache, index and pipeline list beside the NRO kept their sizes. sync662/ stays on the card (2.2 MB; nothing is
+deleted there by these tools).
+
+renut_018.log: 0 error lines (the 81 matches are XMA cache info lines and a file name). 143 uam compiles in the first
+33 windows (the emulator's cache covered the menus, not all of the level), none after, none blocking. Read as runs
+12-14 (first 72 ten-second windows, gameplay = 500 draws a frame or more):
+
+| run | build | fps | render thread ms a frame | us a draw | GPU ms a frame | draws a frame | slowest window |
+|---|---|---|---|---|---|---|---|
+| 12 (136991f9) | old base, no PGO, no LTO, High | 54.17 | 15.46 | 14.07 | 17.60 | 1,099 | 47.22 |
+| **sync662 (66c99e52)** | **base 662, no PGO, no LTO, Game** | **54.37** | **11.57** | **10.61** | **17.51** | 1,090 | 43.95 |
+| 14 (555c5ed0) | old base, PGO + LTO, Game | 56.02 | 9.37 | 8.25 | 16.67 | 1,136 | 50.62 |
+
+From window 34 (the compiles over), without window 42 (the frame capture at 420 s, which is the 43.95; the next
+slowest is 48.88): run 12 54.61 fps, render 15.30, GPU 17.45; sync662 54.86, 11.26, 17.27; run 14 56.63, 9.23, 16.43.
+
+Reading: the base's render-thread rounds take a quarter of the render thread's time a frame (-25 %, the same build
+kind as run 12); the GPU is the same (run 14 put "Game" precision at about -0.2 ms), so the frame rate does not move:
+this port is GPU-bound. With PGO + LTO the render thread would fall further, as it did from 12 to 13 (-38 %), still
+under the GPU's ~17 ms. The base's ports give this game headroom on the CPU, not frames. A release from this tree needs
+the PGO retrain (the user's session), and the installer's translator from the base (its shaders differ).
