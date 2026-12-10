@@ -768,3 +768,20 @@ variants, from test/full_node.mjs) and its deko3d_glsl.bin on the emulated SD fo
 gameplay, 0 error lines, pgo/banjo_pgo_1.stream 5.3 MB written. The emulated SD's own files were put back after
 (out/emu_sd_saved). Training is on the console (the prompt's "my console session"); the stream comes back by hand
 (sys-autopilot reads text only).
+
+**Training (the user's console session, 2026-12-10).** The instrumented NRO (d517fb68...) on the card with the normal
+card toml (c50659fa...); the user played and copied sdmc:/switch/transformers-nx/pgo/banjo_pgo_1.stream to
+E:\trpgo\streams (5,559,343 bytes, sha256 621e5b9e..., matched the card's). `tools/pgo_merge.py E:/trpgo/streams
+E:/trpgo/pgo-inplace --gen-build E:/trpgo/gen1/renut.nro`: one session, 537 .gcda files (6.5 MB), runs = 1. The
+profile is kept in the repository as pgo-inplace/ (the release script's default BANJO_PGO_DIR_IN_PLACE).
+
+**Optimised build.** The same tree (4efe9baf: only these notes changed since the instrumented build), build folder
+E:\trpgo\use1, tools\build_switch_release.bat with `CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace`
+(PGO use, LTO, release shaders, copies in place, no guard forms, BLUR_FPCR_ONE_MODE ON). renut.nro 61,058,824 bytes,
+sha256 c18fc88a0e030531... (the non-PGO release 136991f9 was 58.2 MB). No profile mismatch in the log: its 4
+"mismatching definition" notes are LTO's on the Vulkan headers' enums (as in kanelynch-nx), not the profile.
+
+**Ryujinx check** (emu_pgouse1, emu_drawlog.toml, the page's DKSH cache and deko3d_glsl.bin on the emulated SD for the
+run, put back after): title, menus, loading, gameplay, 0 error lines, 0 run-time compiles. Ryujinx's fps is the
+emulator's, not a measure of PGO. The card has its NRO (8d985e9d...) and toml back; the stream stays on the card.
+Kept: out/console_runs/console_pgotrain1 (pgo_gen1.nro, pgo_use1.nro, the stream).
