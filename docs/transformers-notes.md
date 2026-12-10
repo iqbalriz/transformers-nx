@@ -851,3 +851,15 @@ The profile is trained with the settings the build ships with (the porting promp
 round on the tree of 89e13d4e: instrumented build E:\trpgo\gen2 (profile folder E:/trpgo/pgo-inplace2), renut.nro
 82,743,048 bytes, sha256 c717b96c..., `renut_post_process_precision = "Game"` in its built-in settings (gen1's has
 "High"). The console was off the network when it was to go on the card (2026-12-10 14:1x).
+
+**Second training (the user's console session, 2026-12-10 14:3x-14:5x).** The instrumented NRO c717b96c with the
+installer's shipped transformers.toml on the card (the user's own toml, which since run 13 turns on handheld dynamic
+resolution, saved as console_pgotrain2/card_toml_now.toml, 0c52eae4..., and put back after: the profile is trained
+with the settings that ship). pgo/banjo_pgo_2.stream (5,563,928 bytes, sha256 513bd24f..., matched the card's) merged
+alone into E:/trpgo/pgo-inplace2: 537 .gcda files, runs = 1. They replace pgo-inplace/ in the repository.
+
+**Optimised build.** E:\trpgo\use2 (tools\build_switch_release.bat, `CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace2`;
+the tree of 89e13d4e, only these notes since): renut.nro 61,062,920 bytes, sha256 555c5ed0159ef254..., "Game" in its
+built-in settings; no profile mismatch (the 4 Vulkan-header notes only). Ryujinx emu_pgouse2 (emu_drawlog.toml, no
+precision key: the compiled default; the page's caches for the run, put back after): format-20 bloom targets, no corner
+copies, 0 error lines, 0 run-time compiles. The card has 8d985e9d... and the user's toml (0c52eae4...) back.
