@@ -2839,6 +2839,8 @@ HostTexture *GetResolveLevelTextureLocked(u32 texture_va, u32 level, plume::Rend
   t->uploaded = true;
   t->used_frame = g_frame;
   return t;
+}
+
 // Port 569 (textures.h).
 TextureIntHost TextureIntHostOf(plume::RenderFormat format) {
   using F = plume::RenderFormat;

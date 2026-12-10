@@ -951,3 +951,42 @@ equal to 555c5ed0's, only the asset section (the icon) differs. So the PGO rule 
   (the user's Home-menu forwarder has its own icon).
 - README.md in kanelynch-nx's (pgr3-nx's) form, with the cover as docs/icon.jpg (commit after 6619393e);
   it claims only what the runs showed (no "whole game": the console runs reached the first levels).
+
+## The base's ports 554-662 merged (branch ultimate-662, 2026-12-10, the user: "Yes, rebase")
+
+The base folder (renut-ultimate\base) is now a git clone of github.com/ChanseyIsTheBest/renut_nx_ultimate_base at
+4e6a2970 (ports to 662); the plain copy this port was made from is kept as renut-ultimate\base-4ebbe019. master stays
+at 0c38ce40 (1.0.0); the merge is on the branch ultimate-662.
+
+- a61b7049: FFmpeg's nine configure-made headers tracked, as the base tracks them.
+- 3da698bb: the merge. This repo's first commit has 4ebbe019's tree, so a local graft (`git replace --graft b5f3e407
+  4ebbe019`, removed after) gave git its merge base. The whole-file conflicts came from line endings (this port's
+  commits rewrote some base files as CRLF): each was merged again with `git merge-file --zdiff3` on LF copies. The
+  resolutions, file by file, are in the merge's message. In short: the base's own forms of what this port had fixed
+  first (Kane & Lynch's opus, page bits, xam_net, memory), this port's device offsets and level textures kept, joined
+  with port 569 (texture int formats) and port 570 (fetch-contained copies, which replace this port's
+  transformers_renut_fetch_contained and its census).
+- The follow-up commit: a brace the textures.cpp join had moved, a doubled function head in draw.cpp, and two things
+  for the base (handoff entry 8): port 640's texture-slot offset as a number (1152, Katamari's layout; here
+  offsetof(d3d::Device, m_Constants), 0x400) and port 565's log line that split the config message's if / else.
+
+Codegen with the new generator: 397 generated files, 396 the same as before; only renut_pch.h, port 655's card groups
+(Switch only). The PC build links; switch_shaders.ps1: 267 compiled, 0 failed (the new XenosRecomp: every shader's GLSL
+differs, the package 469,432 bytes against 441,648). The Switch NRO links (59,418,876 bytes, the everyday build, no PGO).
+
+Ryujinx (emu_drawlog.toml, 430 s):
+- emu_sync662a: black, 0 fps from 15 s. Not the merge: the emulated SD had no deko3d_glsl.bin (the release-shader NRO
+  has no game shaders of its own; the earlier runs had the package there). The DKSH cache was "another compiler's"
+  (the new uam) and started over.
+- emu_sync662b, with app/out/renut_switch_release/sd/deko3d_glsl.bin on the SD (removed after: game data): "GLSL
+  package: 267 shaders", the movie, the title and the first level at 60 fps; at 407 s the same scene and picture as
+  emu_pgouse2 (1.0.0) apart from the game's own timing (a pick-up counter, the radar's icons). The same 32 "error"
+  matches as 1.0.0 (XMA cache info lines). Render thread 53.0 % against 50.6 % of a core: the emulator's, not the
+  console's.
+
+Not done, and the user's to start:
+- a console run of this build (the only way to see whether ports 643, 599, 593/617 and the rest gain anything here:
+  this port is GPU-bound, so expect little);
+- PGO: the profile of 1.0.0 is stale for this tree (the PGO rule). A new training session is needed before a release;
+- the installer: the new XenosRecomp changes the shaders, so its py/ and wasm translator need the base's
+  (ports 569, 590, 612, 634) before a page could serve this build.

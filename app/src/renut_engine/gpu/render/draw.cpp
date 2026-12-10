@@ -11619,7 +11619,7 @@ REXCVAR_DEFINE_BOOL(renut_fetch_lead_bytes, true, "Renut",
                     "particle trails). false: the buffer alone, as before")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
-UploadAllocation UploadVertexFetchData(UploadAllocation UploadVertexFetchData(const GuestDevice &device, const DrawCall &call, u32 mask,
+UploadAllocation UploadVertexFetchData(const GuestDevice &device, const DrawCall &call, u32 mask,
                                        SharedConstants &sc) {
   struct Copy {
     u32 index;
@@ -17620,7 +17620,7 @@ REXCVAR_DEFINE_BOOL(renut_texture_slot_chunks, true, "Renut",
 struct TexSlotChunkTable {
   ChainMask m[d3d::kTextureFetchSlots];
 };
-constexpr u32 kTextureFetchDeviceOffset = 1152;  // 0x480: m_Constants.TextureFetch, 24 bytes a slot
+constexpr u32 kTextureFetchDeviceOffset = u32(offsetof(d3d::Device, m_Constants));  // m_Constants.TextureFetch (+0), 24 bytes a slot; transformers-nx: from d3d.h (0x400 here; 1152 = 0x480 in the base, which this layout moves by -128)
 static_assert(FieldsOfRange(kTextureFetchDeviceOffset, 24 * d3d::kTextureFetchSlots) == kFieldFetch);
 constexpr TexSlotChunkTable MakeTexSlotChunkTable() {
   TexSlotChunkTable t{};
