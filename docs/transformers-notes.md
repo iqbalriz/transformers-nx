@@ -949,5 +949,5 @@ equal to 555c5ed0's, only the asset section (the icon) differs. So the PGO rule 
   details, no game data.
 - The card keeps 8d985e9d (the user's); the new icon shows on the console once the user installs rc4 or the page's zip
   (the user's Home-menu forwarder has its own icon).
-- Not done: this repository's README.md is still the base's (no docs/icon.jpg); kanelynch-nx's pgr3-nx form is the
-  model, before any push.
+- README.md in kanelynch-nx's (pgr3-nx's) form, with the cover as docs/icon.jpg (commit after 6619393e);
+  it claims only what the runs showed (no "whole game": the console runs reached the first levels).
