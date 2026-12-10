@@ -23,6 +23,12 @@ uninterrupted, decisions written down here.
 | Commits | author `Iqbalriz`, the user's GitHub noreply address | the user's port rules |
 | Ryujinx data folder | `E:\Ports\Xbox Recomp\New folder\ryu-data\transformers` from kanelynch's system folders, keys and firmware (bis, system, profiles, Config.json), empty sdcard | ryu-data has no `katamari` folder; kanelynch's came from the default Ryujinx folder |
 
+## The user's decisions
+
+- 2026-12-10, MSAA: "keep MSAA off". msaa_level = 1 stays the default in renut_play.toml (every console run used it);
+  the 360's own 2x is the player's choice (msaa_level = 2), not measured on the console: the GPU is already the
+  limit (16.9 ms a frame in run 13), so it would cost frame rate.
+
 ## The game (2026-12-09)
 
 - Disc: XGD2. `default.xex` (PE name `transformers_Release.exe`): title **415607F1**, media `2A794C41`, version 0.0.0.1
