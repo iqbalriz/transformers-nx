@@ -863,3 +863,24 @@ the tree of 89e13d4e, only these notes since): renut.nro 61,062,920 bytes, sha25
 built-in settings; no profile mismatch (the 4 Vulkan-header notes only). Ryujinx emu_pgouse2 (emu_drawlog.toml, no
 precision key: the compiled default; the page's caches for the run, put back after): format-20 bloom targets, no corner
 copies, 0 error lines, 0 run-time compiles. The card has 8d985e9d... and the user's toml (0c52eae4...) back.
+
+## The fourteenth console run: "Game" precision measured (2026-12-10, on the user's word)
+
+out/console_runs/console_run14: the PGO + LTO NRO with "Game" compiled in (555c5ed0..., trained with it, 2515ad1e),
+console_run13's toml unchanged (no precision key: the compiled default), handheld, 12 minutes. renut_016.log: 0 error
+lines. Over each run's first 72 ten-second windows, gameplay = 500 draws a frame or more (runs 13 and 14 are different
+sessions, so a difference of a few percent is within the console's drift):
+
+| run (50 gameplay windows each) | precision | fps | render thread ms a frame | GPU ms a frame | draws a frame | slowest window |
+|---|---|---|---|---|---|---|
+| 13 (c18fc88a) | High | 55.86 | 9.53 | 16.90 | 1,102 | 49.90 |
+| **14 (555c5ed0)** | **Game** | **56.08** | **9.37** | **16.67** | 1,136 | **50.70** |
+
+The same-scene A/B pairs over the 12 minutes: GPU 14.32 us a draw with the strips on (run 13: 14.99), the strips
++3.1 % fps (run 13: +2.8 %). "Game" costs nothing and is a little lighter on the GPU (the bloom targets at 4 bytes a
+pixel instead of 8), with the console's own picture.
+
+The close: HOME does not reach the system while the toml's input_script still runs (it ends at 830 s); after it, HOME
+opens the home menu, and X and A close the game, each sent on its own with a screenshot between (run 13's failed close
+was the same). The A/B lines after 15:39:37 are the home menu's suspended minutes (halves stretched, no frames):
+read a run's A/B over its own minutes. The card has 8d985e9d... and the user's toml (0c52eae4...) back.
