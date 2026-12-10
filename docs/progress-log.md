@@ -69,3 +69,6 @@ One line per step, newest last. Times are local (the PC's clock).
   55.9 fps, render thread 15.5 to 9.5 ms a frame, GPU 17.6 to 16.9. Installer release updated (3fbbbbb).
 - 2026-12-10 13:xx: base handoff patches for entries 1, 4, 5 and the new entry 6 (tiled strips) in ../out, applied to a
   copy of the base and syntax-checked; console package rc2 (..\builds\2026-12-10_1337_rc2) with the PGO + LTO NRO.
+- 2026-12-10 14:xx-15:4x: the user's decisions: MSAA stays off, "Game" precision. "Game" made the compiled default
+  (0a447d67), PGO trained again with it (the user's second session), use2 555c5ed0; console_run14 against run 13:
+  56.08 against 55.86 fps, GPU 16.67 against 16.90 ms. Installer release (e20b0c8) and package rc3 with it.

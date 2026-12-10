@@ -884,3 +884,12 @@ The close: HOME does not reach the system while the toml's input_script still ru
 opens the home menu, and X and A close the game, each sent on its own with a screenshot between (run 13's failed close
 was the same). The A/B lines after 15:39:37 are the home menu's suspended minutes (halves stretched, no frames):
 read a run's A/B over its own minutes. The card has 8d985e9d... and the user's toml (0c52eae4...) back.
+
+**Shipped (2026-12-10, on the user's word).** transformers-nx-installer e20b0c8: release/transformers-nx.nro is run 14's
+NRO (555c5ed0..., 61,062,920 bytes) and manifest.json's nro_sha256 with it; test/full_node.mjs with the title update
+and the DLC, then test/check_zip.py: OK (1,630 game files right, the zip's NRO 555c5ed0); the test zip deleted. The
+console package `..\builds\2026-12-10_1546_rc3` (tools/package_switch.ps1 -Name rc3 -Build E:\trpgo\use2): the same
+NRO, the source snapshot of 4911d27c (with the profile trained with "Game"), PACKAGE_NOTES.txt with what changed since
+rc2; no game data, no personal detail (checked). To rebuild this NRO: `set BUILD_DIR=E:\trpgo\use2` and
+tools\build_switch_release.bat with `CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace2` (or a copy of
+pgo-inplace/, which holds the same profile).
