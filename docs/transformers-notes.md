@@ -1025,3 +1025,29 @@ kind as run 12); the GPU is the same (run 14 put "Game" precision at about -0.2 
 this port is GPU-bound. With PGO + LTO the render thread would fall further, as it did from 12 to 13 (-38 %), still
 under the GPU's ~17 ms. The base's ports give this game headroom on the CPU, not frames. A release from this tree needs
 the PGO retrain (the user's session), and the installer's translator from the base (its shaders differ).
+
+## ultimate-662 into master, and PGO trained a third time (2026-12-10, the user: "Yes, merge + retrain")
+
+master fast-forwarded to e24aac65 (the merge of base ports 554-662 and its fixes; nothing pushed).
+
+**Instrumented build.** E:\trpgo\gen3 (tools\build_switch_release.bat, `CMAKE_EXTRA=-DBANJO_PGO=generate
+-DBANJO_SWITCH_LTO=ON -DBANJO_RENUT_RELEASE_SHADERS=ON -DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace3`, IN_PLACE=ON,
+GUARD_FORMS=OFF; the tree of e24aac65): renut.nro 88,238,332 bytes, sha256 b02cc3f7.... Ryujinx emu_pgogen3
+(console_sync662.toml, the sync662/ files on the emulated SD): gameplay, 0 error lines, a stream written (moved to
+out/emu_sd_saved/emu_pgogen3.stream: not training data).
+
+**Training (the user's console session, 2026-12-10 19:3x-20:2x).** The instrumented NRO on the card with the
+installer's shipped toml (c50659fa) plus the two sync662/ keys (out/console_runs/console_pgotrain3/train_toml.toml,
+ff66182b...): the card's own package and cache beside the NRO are the old translator's, so this build read its own from
+sync662/ (where the files are read from only). pgo/banjo_pgo_3.stream (6,080,843 bytes, sha256 c45fb4b9..., matched
+the card's), merged alone into E:/trpgo/pgo-inplace3: 538 .gcda files (one more than before: rexfilesystem's
+read_filter.cpp, new in the base), runs = 1. They replace pgo-inplace/ in the repository. The card has 8d985e9d and
+the user's toml (0c52eae4) back, both matched.
+
+**Optimised build.** E:\trpgo\use3 (tools\build_switch_release.bat, `CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace3`,
+the same tree): renut.nro 65,628,412 bytes, sha256 789c1c1b11fde18a...; 0 errors, no profile mismatch (the 4 Vulkan-
+header LTO notes only). Ryujinx emu_pgouse3 (430 s): gameplay at about 1,430 draws a frame, 0 error lines, 0 run-time
+compiles.
+
+Not yet: a console run of use3 against run 14 (the user's word), the installer (its translator and uam from the base,
+then this NRO and its shader files), a release package.
