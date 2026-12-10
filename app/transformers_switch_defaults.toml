@@ -16,14 +16,13 @@
 banjo_renderer = "renut"
 renut_gpu_backend = "deko3d"
 
-# The bloom buffers at 16 bits ("High", the PC's default). "Game" (the console's 8 bits) breaks this game's picture.
-# Found 2026-12-09: emu_switch2 in Ryujinx, then reproduced on the PC with --renut_post_process_precision=Game
-# (ppgame1). With "Game", scaled-down copies of the scene cover the screen's top-left quarter. The game draws its bloom
-# pyramid (640x352, 320x352) in the main target's format, and then Renut binds those targets as the first rows and
-# columns of the 1280x736 target's image. The final composite then blends them in. With "High" the small targets are
-# 16-bit unorm (8-bit's [0, 1] clamping kept) with images of their own, and the picture is right on both renderers.
-# docs/transformers-notes.md; the base's handoff (out/base-handoff.md).
-renut_post_process_precision = "High"
+# The bloom buffers at the console's 8 bits ("Game"; the user's decision, 2026-12-10). History: until the level
+# textures (transformers_renut_level_textures, 2026-12-09) "Game" put scaled-down copies of the scene in the screen's
+# top-left quarter (emu_switch2, ppgame1, console_run10): the bloom pyramid's resolves into mip levels 1-4 were drawn
+# into level 0's corner. "High" (16-bit unorm) hid it by not drawing those resolves at all. With the level textures
+# each level has its own texture, and "Game" is the console's picture (Ryujinx emu_levels_game, emu_pgo_game1: no
+# corner copies). docs/transformers-notes.md; the base's handoff (out/base-handoff.md, entry 1).
+renut_post_process_precision = "Game"
 # The shadow maps at the console's size ("Resolution" scales them with the render size).
 renut_shadow_resolution = "1x"
 
