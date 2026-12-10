@@ -812,3 +812,23 @@ right, deko3d_glsl.bin and deko3d_shaders.bin the reference build's; the zip's N
 To rebuild this NRO: `set BUILD_DIR=E:\trpgo\use1` (a path without spaces) and tools\build_switch_release.bat with
 `CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace` (a copy of pgo-inplace/); train again after a change to
 the draw path or the machine copies (docs/building.md).
+
+## Step 10 again: the rc2 package (2026-12-10)
+
+`..\builds\2026-12-10_1337_rc2` (tools/package_switch.ps1 -Name rc2 -Build E:\trpgo\use1 -Notes <rc2 notes>): the PGO +
+LTO NRO (c18fc88a..., the installer's release), transformers.toml (dist's renut_play.toml), configs/ (renut.toml,
+renut_play.toml, renut_ab.toml with target 1 as the control and 451 / 452 named), the unstripped ELF, the source
+snapshot of 1b566d07 (with pgo-inplace/), README.txt and PACKAGE_NOTES.txt (what changed since rc1, what to test, the
+console profile, and that this NRO needs the page's deko3d_glsl.bin beside it: no game shader is inside). No game data,
+no personal detail (checked). 223 MB.
+
+## Step 11: the base handoff patches (2026-12-10)
+
+../out/base-handoff.md entries 1 (level textures), 4 (XamEnumerate's count), 5 (fetch rings) and the new 6 (tiled
+strips) now have patches against the base's tree: ../out/handoff1_level_textures.patch, handoff4_xam_enumerate_count.patch,
+handoff5_fetch_contained.patch, handoff6_tiled_strips.patch (`patch -p1` from the base's root). Made from this
+repository's commits with line endings normalised; the tiled strips' patch leaves out the renut_diag_ps_constants
+change (it builds on a diagnostic of this port's). All four apply to a copy of the base in the order 4, 1, 5, 6 with
+line offsets only, and the patched draw.cpp, textures.cpp, surfaces.cpp and present.cpp pass -fsyntax-only with the
+Switch build's flags (draw.cpp's four device-layout static_asserts fail the same way on the unpatched base when it is
+compiled against this port's XDK headers). Not built or run as the base's own game.

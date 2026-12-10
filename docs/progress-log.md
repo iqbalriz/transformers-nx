@@ -58,3 +58,14 @@ One line per step, newest last. Times are local (the PC's clock).
   Installer release files remade with the new NRO and the pack's pipelines.
 - 2026-12-09 18:5x-19:0x: console_run4 at the user's word, the release NRO with the pack's shaders: 0 draws skipped,
   no crash; gameplay 40-42 fps (the skipped draws now cost GPU time: 19 to 24 ms a frame). GPU passes recorded.
+- 2026-12-09 19:xx-23:xx: console runs 5-10 (GPU profile by shader, one frame's diagnostic, players' toml, the bloom
+  pyramid round by round, the colour hand-over and bandwidth ruled out); Ryujinx emu_pyramid1 found the pyramid's mip
+  levels never made. The fix (transformers_renut_level_textures, A/B 451); console_run11: 44.5 to 52.8 fps, GPU 22.7
+  to 18.3 ms a frame. Installer release updated.
+- 2026-12-10 00:xx-01:xx: transformers_renut_tiled_strips (A/B 452); console_run12: 53.5 to 54.9 fps, GPU 18.2 to 17.2
+  ms. Installer release updated. What is left in the frame is the game's own work (docs, "After run 12").
+- 2026-12-10 01:xx-13:xx: PGO + LTO at the user's word: instrumented build, Ryujinx check, the user's console
+  training session, merge (537 .gcda, pgo-inplace/), optimised build c18fc88a; console_run13 against run 12: 54.2 to
+  55.9 fps, render thread 15.5 to 9.5 ms a frame, GPU 17.6 to 16.9. Installer release updated (3fbbbbb).
+- 2026-12-10 13:xx: base handoff patches for entries 1, 4, 5 and the new entry 6 (tiled strips) in ../out, applied to a
+  copy of the base and syntax-checked; console package rc2 (..\builds\2026-12-10_1337_rc2) with the PGO + LTO NRO.
