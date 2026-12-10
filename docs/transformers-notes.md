@@ -785,3 +785,22 @@ sha256 c18fc88a0e030531... (the non-PGO release 136991f9 was 58.2 MB). No profil
 run, put back after): title, menus, loading, gameplay, 0 error lines, 0 run-time compiles. Ryujinx's fps is the
 emulator's, not a measure of PGO. The card has its NRO (8d985e9d...) and toml back; the stream stays on the card.
 Kept: out/console_runs/console_pgotrain1 (pgo_gen1.nro, pgo_use1.nro, the stream).
+
+## The thirteenth console run: PGO + LTO measured (2026-12-10, on the user's word)
+
+out/console_runs/console_run13: the PGO + LTO NRO (c18fc88a..., d6441bb8) with console_run12's toml unchanged (A/B 452
+kept), handheld, 12 minutes; the NRO is the only difference from run 12. The close sequence's HOME did not reach the
+system this time (three tries; the game stayed in front), so the user closed the game by hand and the log ran on past
+the 12 minutes. renut_015.log: 0 error lines, no rex_crash.log. Read over each run's first 72 ten-second windows (the
+12 minutes), gameplay = 500 draws a frame or more:
+
+| run (50 gameplay windows each) | fps | render thread ms a frame | us a draw | GPU ms a frame | draws a frame | slowest window |
+|---|---|---|---|---|---|---|
+| 12 (136991f9, no PGO, no LTO) | 54.22 | 15.46 | 14.07 | 17.60 | 1,099 | 47.30 |
+| **13 (c18fc88a, PGO + LTO)** | **55.86** | **9.53** | **8.65** | **16.90** | 1,102 | **49.90** |
+
+The render thread's time a frame fell by 38 % at the same draws a frame, and the CPU over all threads by 25 % (the A/B
+lines: 25.9 -> 19.3 ms a frame in the strips-on halves). The GPU is still the limit (16.9 ms against 9.5 of the render
+thread), so the frame rate gains less: +3.0 %, the slowest window +5.5 %. The A/B 452 halves in this run: strips on
+13.58 ms of GPU against 14.18 off (-4.2 %), as in run 12. Exact: compiler work only (-ffp-contract=off at the link,
+BLUR_FPCR_ONE_MODE as trained and shipped).
