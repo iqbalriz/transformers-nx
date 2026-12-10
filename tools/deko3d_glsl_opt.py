@@ -1289,6 +1289,10 @@ _FC_EXP = re.compile(r'^(\s*int (_\d+) = )(int\(g_UboShared\.v\[([0-3])u\]\.([xy
 # sasrt-nx (2026-11-09, sasrt_gpu_fetch_exp_3d_spec): the 3D (v[8 + r / 4]) and cube (v[16 + r / 4]) words' exponent
 # ssasr-nx (2026-11-30, ssasr_gpu_fetch_conversion_hi): fetch constants 8-15 too (v[26-27], v[2-3], v[10-11], v[18-19])
 _FC_EXP3 = re.compile(r'^(\s*int (_\d+) = )(int\(g_UboShared\.v\[(8|9|10|11|16|17|18|19)u\]\.([xyzw]) << 6u\) >> 26);$', re.M)
+# Port 569 (2026-12-06, render/texture_int_rule.h): an integer number format's field, the sampler word's bits 5-12 (shader_common.h
+# RENUT_INT_FIELD). The conversion word's bit 13 (render/draw.cpp SasrtSpecWordsOf) says the draw's word has one; a known
+# fetch without one reads 0, so renutSigns' integer branch folds away and the block is the code it was before the port.
+_FC_INT = re.compile(r'^(\s*uint (_\d+) = )(\(g_UboShared\.v\[(2[4-7])u\]\.([xyzw]) >> 5u\) & 255u);$', re.M)
 
 
 def _fc_id(r):
@@ -1388,6 +1392,16 @@ def pass_fetchconv(text):
         text = _FC_GAMMA_RAW.sub(gamma_raw, text)
     text = _FC_EXP.sub(exp, text)
     text = _FC_EXP3.sub(exp3, text)
+
+    def intfield(m):  # port 569
+        r = slot(m, 24)
+        if r >= 16:
+            return m.group(0)
+        used.add(r)
+        return (f'{m.group(1)}g_sasrtConvKnown{r} ? ((((g_sasrtConv{r} >> 13u) & 1u) != 0u) ? ({m.group(3)}) : 0u) : '
+                f'({m.group(3)});')
+
+    text = _FC_INT.sub(intfield, text)
     if not used and not used3:
         return text
     # vivapinata-nx (2026-11-12, A/B 150): a samplerk read (its line after SK_MARK) takes the known word only with 975
@@ -2941,7 +2955,7 @@ def pass_samplerk(text):
         name, word, k = m.group(1), m.group(2), int(m.group(4))
         if not 0 < k < (1 << 13):
             continue
-        for shift, mask in (('16u', '15u'), ('13u', '7u')):
+        for shift, mask in (('16u', '15u'), ('13u', '7u'), ('5u', '255u')):  # port 569: the integer range's field
             # 2026-11-12 (A/B 150): each rewritten line after a marker line (SK_MARK), by which plainfetch and fetchconv
             # make their folding of it depend on constant 975 (VIVAROUND_DECL)
             text = re.sub(r'^([ \t]*)(uint _\d+ = )\(' + re.escape(name) + r' >> ' + shift + r'\) & ' + mask + ';$',
@@ -3135,7 +3149,7 @@ def pass_expparts(text):
     return insert_globals(text, EXPPARTS_DECL)
 
 
-def pass_vskill(text):
+def pass_vskill(text, stage=None):
     """vivapinata-nx (2026-11-03): the XDK's vertex kill (oPts.z) drops a primitive only when all its vertices are killed
     (PA_CL_CLIP_CNTL.vtx_kill_or off; the SDK's translators do the same). XenosRecomp's SPIR-V has only the NaN position,
     which drops any primitive with one killed vertex: Viva Pinata's ground layers kill vertices where a layer is absent, so
@@ -3150,8 +3164,11 @@ def pass_vskill(text):
     span = main_span(text)
     if not span:
         return text
-    if 'gl_Position' in text:
-        if not VSKILL_NAN_RE.search(text):
+    # Port 635 (nier-nx 2f6dd967): the stage the caller knows; a vertex shader that writes no position (NieR has some)
+    # was taken for a pixel shader and given the pixel shader's discard (no build). Without a stage: from the text, as
+    # before.
+    if (stage == 'vert') if stage else 'gl_Position' in text:
+        if 'gl_Position' not in text or not VSKILL_NAN_RE.search(text):
             return text
 
         def write(m):
@@ -5216,13 +5233,16 @@ def optimise(text, passes=DEFAULT, stage=None, name=None):
     skip = _round_exclusions().get(name.upper(), ()) if name else ()
     for pname, fn in PASSES:
         if pname in names and STAGE_OF.get(pname, stage) == stage and pname not in skip:
-            text = fn(text, name) if fn in (pass_gpr32, pass_lightbranch, pass_nullps, pass_skinonce, pass_nofxaa,
-                                            pass_noearly, pass_twinsel) else fn(text)
+            if fn is pass_vskill:  # port 635: the stage
+                text = fn(text, stage)
+            else:
+                text = fn(text, name) if fn in (pass_gpr32, pass_lightbranch, pass_nullps, pass_skinonce, pass_nofxaa,
+                                                pass_noearly, pass_twinsel) else fn(text)
     return text
 
 
 UAM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'out', 'deko3d_tools', 'uam-build',
-                   'uam.exe')
+                   'uam' + ('.exe' if os.name == 'nt' else ''))  # port 637
 
 
 def check_one(item):

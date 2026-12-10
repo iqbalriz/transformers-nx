@@ -14,6 +14,8 @@
 // order, then the point sprite coordinate and size (see point_sprite_gs.hlsl).
 // SPIR-V matches stages by location, which follows the order.
 
+#include "../../../../../thirdparty/reblue-XenosRecomp/XenosRecomp/renut_interpolators.h"  // port 576: RENUT_INTERPOLATOR_TANGENT1
+
 struct Vertex
 {
     float4 position : SV_Position;
@@ -24,6 +26,12 @@ struct Vertex
     float4 binormal : BINORMAL0;
     float4 fog : FOG0;  // kameo-nx (2026-11-04): see point_sprite_gs.hlsl
     float4 position2 : POSITION2;  // renut-ultimate: see point_sprite_gs.hlsl
+#if RENUT_INTERPOLATOR_TANGENT1  // port 576 (pgr4-nx): XenosRecomp's TANGENT1 interpolator, after POSITION2: up one more
+    float4 tangent1 : TANGENT1;
+#endif
+#if RENUT_INTERPOLATOR_COLOR2_4  // port 609 (kanelynch-nx): XenosRecomp's COLOR2-4, after TANGENT1
+    float4 color2_4[3] : COLOR2;
+#endif
     float2 pointCoord : POINTCOORD;
     float pointSize : POINTSIZE;
     // renut-ultimate (the user clip plane, every vertex shader writes it): passed through, so the GPU clips the sprite with it.
@@ -47,6 +55,12 @@ struct OutVertex
     float4 binormal : BINORMAL0;
     float4 fog : FOG0;
     float4 position2 : POSITION2;
+#if RENUT_INTERPOLATOR_TANGENT1  // port 576
+    float4 tangent1 : TANGENT1;
+#endif
+#if RENUT_INTERPOLATOR_COLOR2_4  // port 609 (kanelynch-nx): XenosRecomp's COLOR2-4, after TANGENT1
+    float4 color2_4[3] : COLOR2;
+#endif
     float2 pointCoord : POINTCOORD;
     float pointSize : POINTSIZE;
 };
@@ -62,6 +76,12 @@ OutVertex Out(Vertex v)
     o.binormal = v.binormal;
     o.fog = v.fog;
     o.position2 = v.position2;
+#if RENUT_INTERPOLATOR_TANGENT1  // port 576
+    o.tangent1 = v.tangent1;
+#endif
+#if RENUT_INTERPOLATOR_COLOR2_4  // port 609
+    o.color2_4 = v.color2_4;
+#endif
     o.pointCoord = v.pointCoord;
     o.pointSize = v.pointSize;
     return o;
@@ -86,6 +106,13 @@ Vertex Opposite(Vertex a, Vertex b, Vertex c)
     d.binormal = a.binormal + b.binormal - c.binormal;
     d.fog = a.fog + b.fog - c.fog;
     d.position2 = a.position2 + b.position2 - c.position2;
+#if RENUT_INTERPOLATOR_TANGENT1  // port 576
+    d.tangent1 = a.tangent1 + b.tangent1 - c.tangent1;
+#endif
+#if RENUT_INTERPOLATOR_COLOR2_4  // port 609
+    [unroll] for (uint m = 0; m < 3; ++m)
+        d.color2_4[m] = a.color2_4[m] + b.color2_4[m] - c.color2_4[m];
+#endif
     d.pointCoord = a.pointCoord + b.pointCoord - c.pointCoord;
     d.pointSize = a.pointSize + b.pointSize - c.pointSize;
     d.clipDistance = a.clipDistance + b.clipDistance - c.clipDistance;  // renut-ultimate

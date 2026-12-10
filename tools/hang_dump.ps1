@@ -3,6 +3,7 @@
 # LLVM copy, D:\sonic transformed\_tools\llvm, read only) to the running process and writes every thread's backtrace
 # (the generated functions are sub_XXXXXXXX in the PDB) and renut.exe's load address, then stops the process.
 #   powershell -File tools\hang_dump.ps1 -Seconds 330 -Name hang1 [-Gap 25] [-Extra "--input_script=..."] [-Visible]
+# Port 610 (kanelynch-nx, 2026-12-05): -Lldb (another LLVM's lldb.exe) and -Update (a title update's folder, as run_pc.ps1's).
 param([int]$Seconds = 300, [string]$Name = "hang", [int]$Every = 15, [int]$Gap = 25, [string]$Extra = "", [switch]$Visible,
       [string]$Game = "E:/Ports/Xbox Recomp/transformers/game", [string]$Update = "E:/Ports/Xbox Recomp/transformers/update",
       [string]$Lldb = "C:\Program Files\LLVM\bin\lldb.exe")

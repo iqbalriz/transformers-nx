@@ -61,6 +61,15 @@ extern "C" char *fake_heap_end;  // libnx: the end of the malloc heap
 // that changed since the device's previous op (the op's 'changed', which the replay relies on as well). Exact:
 // set_words only accumulates, and a chunk that did not change still differs from the Begin image where it did at the
 // previous op, already noted; a buffer's first op scans everything.
+// Port 557 (watchdogs-nx's renut-disrupt-renderer.patch, 2026-12-03; from Vasin228/jc2nx p032): a command buffer's first
+// op records every chunk and field whatever the compare finds (op.plain_dirty, op.fields, NoteSetWordsOf), so its compare
+// only brought the shadow up to the device: the shadow copied whole instead, with no compare and no mixed-field scan.
+// The same state recorded; the shadow is also whole after a first op whose setters marked only some chunks (before,
+// the unmarked ones could stay behind and be recorded again by a later op, the same values). Not in the census.
+REXCVAR_DEFINE_BOOL(renut_first_op_copy, true, "Banjo/Enhancements",
+                    "A command buffer's first recorded op copies the device's state chunks into its shadow whole instead "
+                    "of comparing them (that op records every chunk anyway). Exact. false: compared, as before")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 // blur-nx (2026-11-17, the 24-hour run): the record mutex as a spin-then-yield lock (RecordMutex below).
 REXCVAR_DEFINE_BOOL(blur_renut_record_spin, true, "Banjo/Enhancements",
                     "The command buffers' record mutex (every recorded op's NewOp when its memo misses, BeginCommandBuffer, "
@@ -2511,6 +2520,15 @@ Op *NewOp(u32 device_va, OpKind kind, HostCommandBuffer **out_buffer) {
                           banjo::renut_gpu::g_ab_off.load(std::memory_order_relaxed) != 21;
   set.primed = tracked;
   uint64_t changed;
+  u32 fields;
+  // Port 557 (renut_first_op_copy): a buffer's first op records everything (below): the shadow copied whole.
+  static const bool first_op_copy = REXCVAR_GET(renut_first_op_copy);
+  const bool first_copied = first && first_op_copy;
+  if (first_copied) {
+    CopyChunks(bytes, set.shadow, kAllChunks);
+    changed = kAllChunks;
+    fields = kFieldsAll;
+  } else {
   // banjo-nx (2026-10-28, per-draw night): the marked chunks' shadow lines asked for together (the device's lines the
   // game has just written; the shadow's were the compare's misses, 1.6 % of the recording threads in the d4 profile).
   if (from_marks) {
@@ -2518,7 +2536,7 @@ Op *NewOp(u32 device_va, OpKind kind, HostCommandBuffer **out_buffer) {
       __builtin_prefetch(set.shadow + ChunkOffset(u32(std::countr_zero(bits))));
   }
   // banjo-nx (2026-10-26, Unleashed-style step 1): the mixed chunks' changed words, before the shadow takes them.
-  u32 fields = MixedChunkFields(bytes, set.shadow, from_marks ? marked & kAllChunks : kAllChunks);
+  fields = MixedChunkFields(bytes, set.shadow, from_marks ? marked & kAllChunks : kAllChunks);
   if (from_marks) {
     changed = ChangedChunksMarked(bytes, set.shadow, marked & kAllChunks);
     if (check_period && ++set.unchecked >= check_period) {
@@ -2534,10 +2552,11 @@ Op *NewOp(u32 device_va, OpKind kind, HostCommandBuffer **out_buffer) {
   } else {
     changed = fast_chunks ? ChangedChunks(bytes, set.shadow) : (ChangedChunksReference(bytes, set.shadow), kAllChunks);
   }
+  }  // port 557: not first_copied
   NoteSetWordsOf(buffer, set, bytes, first ? kAllChunks : changed);  // blur-nx (2026-11-13): the changed chunks' blocks
   TagCounts &counts = set.counts;
   static const bool census = REXCVAR_GET(banjo_renut_diag_fast_census);
-  if (census && from_marks) {
+  if (census && from_marks && !first_copied) {  // port 557: a copied first op is not a compare
     const uint64_t inline_only = changed & ~setter_marked;
     const uint64_t by_setter = changed & setter_marked;
     counts.inline_changed += uint64_t(std::popcount(inline_only));

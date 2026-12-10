@@ -18,6 +18,7 @@
 #include "renut_engine/gpu/host_batch.h"  // blur-nx (2026-11-18, the Renut host batch)
 #include "renut_engine/display_sync.h"
 #include "renut_engine/gpu/render/pipeline.h"  // banjo-nx (2026-10-20): SyncPipelineListLocked
+#include "renut_engine/gpu/render/draw.h"  // port 601: kDeviceOwnDeclarationBegin
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -272,8 +273,10 @@ void InitializeApiState(native::Device d) {
   const u32 present_interval = d.W(0x3484);  // katamari-nx: 0x351C->0x3504 (transformers-nx: 0x3504->0x3484)
   const u32 behavior_flags2 = d.W(0x5678);  // katamari-nx: 0x5DAC->0x56F8 (transformers-nx: 0x56F8->0x5678)
   native::InitializeStateTables(d);
-  d.SetW(0x2F18, 5);  // katamari-nx: 0x2FA8->0x2F98 (transformers-nx: 0x2F98->0x2F18)
-  d.SetW(0x2F1C, 1);  // katamari-nx: 0x2FAC->0x2F9C (transformers-nx: 0x2F9C->0x2F1C)
+  // Port 601 (kanelynch-nx's handoff): the device's own declaration at render/draw.h's kDeviceOwnDeclarationBegin, one
+  // constant for the field map, the declaration records and this (a port that moves the layout moves all three).
+  d.SetW(kDeviceOwnDeclarationBegin, 5);  // katamari-nx: 0x2FA8->0x2F98
+  d.SetW(kDeviceOwnDeclarationBegin + 4, 1);  // katamari-nx: 0x2FAC->0x2F9C (port 601: the declaration's second word)
   native::SetScreenExtentQueryMode(d, 2);  // D3DSEQM_PRECLIP
   d.SetW(0x3008, 2);  // katamari-nx: 0x3098->0x3088 (transformers-nx: 0x3088->0x3008)
   d.SetW(0x2F50, 0x2A23B9);  // katamari-nx: 0x2FE0->0x2FD0 (transformers-nx: 0x2FD0->0x2F50)
@@ -290,7 +293,7 @@ void InitializeApiState(native::Device d) {
   d.SetW(0x2F34, 0);  // katamari-nx: 0x2FC4->0x2FB4 (transformers-nx: 0x2FB4->0x2F34)
   d.SetW(0x2F48, 0);  // katamari-nx: 0x2FD8->0x2FC8 (transformers-nx: 0x2FC8->0x2F48)
   // The default vertex declaration is the device's own, at +0x2FA8.
-  d.SetW(d3d::kDeviceOffsetVertexDeclaration, d.va + 0x2F18);  // katamari-nx: 0x2FA8->0x2F98 (transformers-nx: 0x2F98->0x2F18)
+  d.SetW(d3d::kDeviceOffsetVertexDeclaration, d.va + kDeviceOwnDeclarationBegin);  // katamari-nx: 0x2FA8->0x2F98
   d.Dirty(2, 0x80000);
   d.SetW(0x3484, present_interval);  // katamari-nx: 0x351C->0x3504 (transformers-nx: 0x3504->0x3484)
   const u32 flags2 = d.W(0x5678);  // katamari-nx: 0x5DAC->0x56F8 (transformers-nx: 0x56F8->0x5678)
@@ -664,6 +667,11 @@ u32 D3DDevice_SetRingBufferParameters_hook(u32 /*device*/, u32 /*parameters*/) {
 // sasrt-nx (2026-12-03, Carrier Zone: the game thread waited on fences 160-800 ms a second, ~1 a frame; Ocean View and
 // Snaking Skies ~7 a second): sasrt_diag_fence_callers groups the waits that waited by the blocker type and the guest's
 // return address with the two callers above it (the stack's back chain), and every 10 s logs the costliest.
+// Port 563 (fnv-nx, CypherNoodle/FNV-NX at e9e53ce): BlockOnFence_hook's wait counts progress from before its check.
+REXCVAR_DEFINE_BOOL(renut_fence_wait_snapshot, true, "Renut",
+                    "Port 563 (fnv-nx): a fence wait (BlockOnFence) counts the render thread's progress from before it "
+                    "checks the fence, so a fence completed between the check and the wait ends the wait at once "
+                    "instead of after its 2 ms. false: counted as the wait starts (as before)");
 REXCVAR_DEFINE_BOOL(sasrt_diag_fence_callers, false, "SASRT/Diagnostics",
                     "Every 10 s: the fence waits (CDevice::BlockOnFence) that waited, by blocker type and guest caller "
                     "(return address and two callers above), with their count, time and how many fences were queued "
@@ -756,11 +764,16 @@ u32 BlockOnFence_hook(u32 device_va, u32 fence, u32 type, u32 /*no_kick*/) {
   const auto waiting = std::chrono::steady_clock::now();
   const bool hb_census = ::renut::gpu::host_batch::CensusOn();  // blur-nx (2026-11-18, the census's #8)
   const uint64_t hb_t0 = hb_census ? ::renut::gpu::host_batch::Ticks() : 0;
+  static const bool snapshot = REXCVAR_GET(renut_fence_wait_snapshot);  // port 563 (fnv-nx)
   for (;;) {
+    // Port 563: the count before the check, so a completion between the check and the wait is seen.
+    const uint64_t progress = snapshot ? render_thread::FenceProgress() : 0;
     RunReadyCallbacks();
     if (!FencePending(bytes, fence))
       break;
-    if (!render_thread::WaitForFenceProgress(std::chrono::milliseconds(2)))
+    const bool running = snapshot ? render_thread::WaitForFenceProgress(progress, std::chrono::milliseconds(2))
+                                  : render_thread::WaitForFenceProgress(std::chrono::milliseconds(2));
+    if (!running)
       break;  // no render thread: nothing would complete it
   }
   if (hb_census) {

@@ -2215,7 +2215,59 @@ namespace plume {
 
     void Deko3DCommandList::buildBottomLevelAS(const RenderAccelerationStructure *, RenderBufferReference, const RenderBottomLevelASBuildInfo &) {}
     void Deko3DCommandList::buildTopLevelAS(const RenderAccelerationStructure *, RenderBufferReference, RenderBufferReference, const RenderTopLevelASBuildInfo &) {}
-    void Deko3DCommandList::discardTexture(const RenderTexture *) {}
+    // Port 558 (watchdogs-nx's plume-deko3d-uam-size-guard.patch, 2026-12-03; Deko3DOptions::discardClears): renut calls
+    // this for a target it has just made (no defined content yet; D3D12 wants it discarded or cleared). Off, nothing is
+    // done and the target holds whatever its memory held (on the console, a reused target's old tiles showed through
+    // Watch Dogs' and Far Cry 4's menus as stripes). On, it is cleared as resolvePendingDepth binds a view: the target alone,
+    // the whole of it, then the bound framebuffer again; a compressed depth target is decompressed after its clear, so no
+    // compressed tiles and no pending resolve are left. 2D and 2D multisampled colour and depth targets only.
+    void Deko3DCommandList::discardTexture(const RenderTexture *texture) {
+        if (!Deko3DGetOptions().discardClears)
+            return;
+        const Deko3DTexture *t = static_cast<const Deko3DTexture *>(texture);
+        if (!t || !t->valid || (t->type != DkImageType_2D && t->type != DkImageType_2DMS))
+            return;
+        const bool depth = (t->desc.flags & RenderTextureFlag::DEPTH_TARGET) != 0;
+        if (!depth && !(t->desc.flags & RenderTextureFlag::RENDER_TARGET))
+            return;
+        flushBarriers();
+        markUsed(t);
+        if (g_deko3dTrace)
+            Deko3DTraceToken("Cx");
+        const DkImageView view = t->defaultView();
+        if (depth) {
+            dkCmdBufBindRenderTargets(cmd, nullptr, 0, &view);
+        } else {
+            const DkImageView *colors[1] = {&view};
+            dkCmdBufBindRenderTargets(cmd, colors, 1, nullptr);
+        }
+        boundTargetsSerial = 0;  // sameTargetsKept: the GPU has this one bound now
+        workSinceFragmentWait = true;
+        const DkScissor all = {0, 0, 16384, 16384};
+        dkCmdBufSetScissors(cmd, 0, &all, 1);
+        if (depth) {
+            dkCmdBufClearDepthStencil(cmd, true, 1.0f, 0xFF, 0);
+            if (t->compressed) {
+                dkCmdBufResolveDepthValues(cmd);  // the clear's compressed tiles, decompressed here
+            }
+            t->depthUnresolved = false;
+            t->depthPending = false;
+        } else {
+            dkCmdBufClearColorFloat(cmd, 0, DkColorMask_RGBA, 0.0f, 0.0f, 0.0f, 0.0f);
+        }
+        restoreScissors();
+        if (framebuffer) {
+            const DkImageView *colors[8];
+            for (uint32_t i = 0; i < framebuffer->colorCount; i++)
+                colors[i] = &framebuffer->colors[i];
+            dkCmdBufBindRenderTargets(cmd, colors, framebuffer->colorCount, framebuffer->hasDepth ? &framebuffer->depth : nullptr);
+            boundTargetsSerial = framebuffer->serial;
+        } else {
+            dkCmdBufBindRenderTargets(cmd, nullptr, 0, nullptr);
+        }
+        Deko3DStats &st = GetDeko3DStats();
+        st.discardClears.store(st.discardClears.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+    }
     void Deko3DCommandList::resetQueryPool(const RenderQueryPool *, uint32_t, uint32_t) {}
 
     void Deko3DCommandList::writeTimestamp(const RenderQueryPool *queryPool, uint32_t queryIndex) {
@@ -2540,10 +2592,19 @@ namespace plume {
         return swapchain;
     }
 
-    void Deko3DCommandQueue::executeCommandLists(const RenderCommandList **commandLists, uint32_t count, RenderCommandSemaphore **, uint32_t, RenderCommandSemaphore **, uint32_t, RenderCommandFence *signalFence) {
+    void Deko3DCommandQueue::executeCommandLists(const RenderCommandList **commandLists, uint32_t count, RenderCommandSemaphore **waitSemaphores, uint32_t waitSemaphoreCount, RenderCommandSemaphore **, uint32_t, RenderCommandFence *signalFence) {
         // One queue: its order already serialises what semaphores order in Vulkan (acquires and presents are queue
         // operations in deko3d).
         checkQueue(device, "before a submission");  // port 167
+        // pgr4-nx (2026-12-07, Deko3DAcquireImageOnCpu): a swap chain image taken on the CPU, waited for here, before
+        // the lists that draw into it (where dkQueueAcquireImage's wait stood when made right before the submission).
+        for (uint32_t i = 0; waitSemaphores && i < waitSemaphoreCount; i++) {
+            Deko3DCommandSemaphore *sem = static_cast<Deko3DCommandSemaphore *>(waitSemaphores[i]);
+            if (sem && sem->pending) {
+                dkQueueWaitFence(device->queue, &sem->fence);
+                sem->pending = false;
+            }
+        }
         for (uint32_t i = 0; i < count; i++) {
             const Deko3DCommandList *cl = static_cast<const Deko3DCommandList *>(commandLists[i]);
             if (cl && cl->list) {
@@ -2740,6 +2801,25 @@ namespace plume {
         if (!swapchain)
             return false;
         dkQueuePresentImage(device->queue, swapchain, int(textureIndex));
+        return true;
+    }
+
+    // pgr4-nx (2026-12-07, pgr4_present_cpu_acquire): plume_deko3d.h. dkSwapchainAcquireImage touches only the swap
+    // chain's window (NWindow, under its own mutex), not the queue: the render thread takes the image while the command
+    // stage submits, and the stage (or whichever thread submits) puts the queue's wait in at the submission.
+    bool Deko3DAcquireImageOnCpu(RenderSwapChain *swapChain, RenderCommandSemaphore *semaphore, uint32_t *textureIndex) {
+        Deko3DSwapChain *sc = static_cast<Deko3DSwapChain *>(swapChain);
+        Deko3DCommandSemaphore *sem = static_cast<Deko3DCommandSemaphore *>(semaphore);
+        if (!sc || !sc->swapchain || !sem || !textureIndex)
+            return false;
+        int slot = -1;
+        DkFence fence{};
+        dkSwapchainAcquireImage(sc->swapchain, &slot, &fence);
+        if (slot < 0)
+            return false;
+        sem->fence = fence;
+        sem->pending = true;
+        *textureIndex = uint32_t(slot);
         return true;
     }
 
