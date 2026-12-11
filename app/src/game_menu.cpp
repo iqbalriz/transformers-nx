@@ -2,7 +2,7 @@
 #include "game_menu.h"
 
 #include <algorithm>
-#include <atomic>  // transformers-nx: g_transformers_game_menu_open
+#include <atomic>  // pgr4-nx (2026-12-11): g_renut_game_menu_open
 #include <cfloat>
 #include <cmath>
 #include <string>
@@ -56,6 +56,12 @@ int RexSwitchApplyFourCoreMode(int on);  // threading_switch.cpp: the forwarder'
 // blur-nx (2026-11-18): the menu's colour and font, both at once (the font: the atlas made again between frames).
 REXCVAR_DEFINE_STRING(menu_color, "Green", "UI",
                       "The game menu's colour: Green, Yellow, Red, Blue, Purple, Pink, Orange, White or Rainbow");
+// Port 700 (Street12-NX v0.91.0, 2026-11-28, GPL-3.0): the console's shared fonts can be left alone. An emulator without the
+// system archives (Ryujinx with keys and no firmware) throws at the first pl request and the run ends; with this off the menu
+// uses its own font only (System falls back to Roboto, no merged glyphs). On: as before.
+REXCVAR_DEFINE_BOOL(menu_shared_fonts, true, "UI",
+                    "The game menu takes the console's shared fonts (System, and the CJK / Cyrillic glyphs merged into "
+                    "the others). false: its own fonts only (an emulator without the system archives)");
 REXCVAR_DEFINE_STRING(menu_font, "System", "UI",
                       "The game menu's font: System (the console's own), Pixel (the debug overlay's ProggyTiny), "
                       "Roboto, Karla or Cousine. The menu changes it at once (the ImGui drawer's RequestFontRebuild)");
@@ -464,10 +470,18 @@ std::vector<Setting> MakeSettings(const std::string& file) {
   for (int i = 0; i < kMenuLanguages; ++i)
     languages.push_back(Q(kMenuLanguageNames[i], kMenuLanguageKeys[i]));
   add(T_LANGUAGE, "language", true, languages, 0, Tr(H_LANGUAGE));
-  // pgr3-nx (2026-12-01): "Game" first: the game's own presentation interval (katamari_keys.cpp).
-  // kanelynch-nx (2026-12-08): the default is "60 fps" (choice 2), as frame_cap's (transformers_keys.cpp).
-  add(T_FRAMERATE, "frame_cap", false,
-      {Q("Game", "Game"), Q("30 fps", "30"), Q("60 fps", "60"), Q(Tr(C_OFF), "Off")}, 2, Tr(H_FRAMERATE));
+  // pgr3-nx (2026-12-01): "Game" first, the default: the game's own presentation interval (katamari_keys.cpp).
+  // pgr4-nx (2026-12-11, the user: "make sure you can change the frame cap in increments of 5 from 30 to 60 please in
+  // the user menu"): 30 to 60 in steps of 5 (katamari_keys.cpp's limiter paces any rate).
+  // kanelynch-nx (2026-12-08), transformers-nx: the default is "60 fps" (choice 7 here), as frame_cap's
+  // (transformers_keys.cpp).
+  {
+    std::vector<Choice> caps{Q("Game", "Game")};
+    for (int fps = 30; fps <= 60; fps += 5)
+      caps.push_back(Q(std::to_string(fps) + " fps", std::to_string(fps)));
+    caps.push_back(Q(Tr(C_OFF), "Off"));
+    add(T_FRAMERATE, "frame_cap", false, std::move(caps), 7, Tr(H_FRAMERATE));
+  }
   add(T_HANDHELD, "banjo_renut_render_height_handheld", false,
       {C("960x540", "540", "540"), C("1024x576", "576", "576"), C("1088x612", "612", "612"),
        C("1152x648", "648", "648"), C("1216x684", "684", "684"), C("1280x720", "720", "720")},
@@ -497,14 +511,35 @@ std::vector<Setting> MakeSettings(const std::string& file) {
   // (src/cpu/transformers_crowd.cpp; blacklight_reswitch's crowd density for Prototype the model), 100 by default, live.
   add(T_CROWD, "transformers_crowd_density", false,
       {C("100 %", "100", "100"), C("75 %", "75", "75"), C("50 %", "50", "50"), C("25 %", "25", "25")}, 0, Tr(H_CROWD));
-  // transformers-nx (2026-12-11, the user: "Yes, port it"): LSFG frame generation (lsfg_present.cpp, blacklight_reswitch
-  // 1.2.0's rows): off by default, live; its network.
-  add(T_LSFG, "transformers_lsfg_mode", false,
-      {C("30 x2", "1", "1"), C("25 x2", "2", "2"), C("20 x2", "3", "3"), C(Tr(C_OFF), "0", "0")}, 3, Tr(H_LSFG));
-  add(T_LSFGQ, "transformers_lsfg_performance", false,
-      {C(Tr(C_LSFG_PERF), "true", "true"), C(Tr(C_LSFG_QUAL), "false", "false")}, 0, Tr(H_LSFGQ));
   add(T_RUMBLE, "input_rumble", false, on_off(), 0, Tr(H_RUMBLE), /*always_in_file=*/false);
-  add(T_SMAA, "banjo_renut_smaa", false, on_off(), 0, Tr(H_SMAA));
+  // pgr4-nx (2026-12-11, the user: "instead of SMAA handheld/docked it will say Handheld anti-aliasing with No SMAA or
+  // FXAA as an option", "also in the ingame config let users choose between a Bilinear upscale like we have now or
+  // FSR1"): each console mode's anti-aliasing (renut_aa_handheld / _docked: Off, SMAA, or FXAA, the cheaper one), and the
+  // upscale of an internal resolution below the display's (banjo_renut_upscale_filter: bilinear 0, FSR 1 2; the user:
+  // "In the menu give option for FSR Full which is current implementation and FSR Lite which will lack RCAS": FSR Lite
+  // 5, EASU alone). SMAA by
+  // default (the base's banjo_renut_smaa); a build without the keys keeps the SMAA row.
+  if (rex::cvar::GetFlagInfo("renut_aa_handheld") && rex::cvar::GetFlagInfo("renut_aa_docked")) {
+    const auto aa = [] { return std::vector<Choice>{Q(Tr(C_OFF), "Off"), Q("SMAA", "SMAA"), Q("FXAA", "FXAA")}; };
+    // transformers-nx (2026-12-11, at the merge of ports 663-733): "Off" as the reset default, as this port ships
+    // (transformers_switch_defaults.toml: banjo_renut_smaa_handheld / _docked false; the user's MSAA / SMAA decision).
+    add(T_AA_HANDHELD, "renut_aa_handheld", false, aa(), 0, Tr(H_AA_HANDHELD));
+    add(T_AA_DOCKED, "renut_aa_docked", false, aa(), 0, Tr(H_AA_DOCKED));
+    add(T_UPSCALE, "banjo_renut_upscale_filter", false,
+        {C("Nearest", "3", "3"), C("Bilinear", "0", "0"), C("FSR Full", "2", "2"), C("FSR Lite", "5", "5")}, 1,
+        Tr(H_UPSCALE));
+  } else {
+    add(T_SMAA, "banjo_renut_smaa", false, on_off(), 0, Tr(H_SMAA));
+  }
+  // pgr4-nx (2026-12-11, the user: "please add this" (blacklight_reswitch's LSFG), "this will be another option in the
+  // user menu through button combination"): frame generation (renut_engine/gpu/backend/lsfg_present.cpp; off by
+  // default) and its network, both at once; a build without them keeps no rows.
+  if (rex::cvar::GetFlagInfo("renut_lsfg_mode") && rex::cvar::GetFlagInfo("renut_lsfg_performance")) {
+    add(T_LSFG, "renut_lsfg_mode", false,
+        {C("30 x2", "1", "1"), C("25 x2", "2", "2"), C("20 x2", "3", "3"), C(Tr(C_OFF), "0", "0")}, 3, Tr(H_LSFG));
+    add(T_LSFGQ, "renut_lsfg_performance", false,
+        {C(Tr(C_LSFG_PERF), "true", "true"), C(Tr(C_LSFG_QUAL), "false", "false")}, 0, Tr(H_LSFGQ));
+  }
   // katamari-nx (2026-11-24, the user: "Make sure 4xmsaa is on by default"): Katamari's default is 4x (its toml and
   // built-in settings), so the menu's reset gives 4x there; the base's default stays off (port 118).
 #if defined(TRANSFORMERS_BUILTIN_CONFIG)
@@ -732,8 +767,10 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
     sizes[0] = 20.0f, sizes[1] = 30.0f, sizes[2] = 17.0f, sizes[3] = 25.0f;
   }
 #if REX_PLATFORM_SWITCH
-  plInitialize(0 /* PlServiceType_User */);  // for the shared fonts (System, and the merged ones)
-  if (!data) {  // System (the default): the console's shared font
+  const bool shared_fonts = REXCVAR_GET(menu_shared_fonts);  // port 700
+  if (shared_fonts)
+    plInitialize(0 /* PlServiceType_User */);  // for the shared fonts (System, and the merged ones)
+  if (!data && shared_fonts) {  // System (the default): the console's shared font
     BlurPlFontData font{};
     if (plGetSharedFontByType(&font, 0 /* PlSharedFontType_Standard */) == 0 && font.address && font.size) {
       data = font.address;
@@ -753,6 +790,8 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
     ImFont* f = atlas->AddFontFromMemoryTTF(bytes, size, px, &config, kRanges);
 #if REX_PLATFORM_SWITCH
     for (int type : {0 /* Standard */, 4 /* KO */, 1 /* ChineseSimplified */, 3 /* ChineseTraditional */}) {
+      if (!REXCVAR_GET(menu_shared_fonts))  // port 700
+        break;
       BlurPlFontData shared{};
       if (plGetSharedFontByType(&shared, type) != 0 || !shared.address || !shared.size || shared.address == data)
         continue;
@@ -799,9 +838,9 @@ void GameMenuDialog::Toggle() {
     BeginClose();
 }
 
-// transformers-nx (2026-12-11, blacklight_reswitch 1.2.0's): the menu open, for LSFG's pause
+// pgr4-nx (2026-12-11, blacklight_reswitch's): the menu open, for frame generation's pause
 // (renut_engine/gpu/backend/lsfg_present.cpp); the overlay always has a frame of its own, so its draws cannot tell.
-std::atomic<bool> g_transformers_game_menu_open{false};
+std::atomic<bool> g_renut_game_menu_open{false};
 
 void GameMenuDialog::Open() {
   // The menu's language: the game's (the language key's choice, "System" the console's), as the game shows it: its own
@@ -816,7 +855,7 @@ void GameMenuDialog::Open() {
   LoadValues();
   rex::ui::SetGameInputBlocked(true);
   state_ = State::kOpening;
-  g_transformers_game_menu_open.store(true, std::memory_order_relaxed);
+  g_renut_game_menu_open.store(true, std::memory_order_relaxed);
   scroll_to_row_ = true;
   draws_since_open_ = 0;  // port 436
   REXLOG_INFO("game menu: open");
@@ -829,7 +868,7 @@ void GameMenuDialog::BeginClose() {
       Apply(s);
   Save();
   state_ = State::kClosing;
-  g_transformers_game_menu_open.store(false, std::memory_order_relaxed);
+  g_renut_game_menu_open.store(false, std::memory_order_relaxed);
   REXLOG_INFO("game menu: closed");
 }
 

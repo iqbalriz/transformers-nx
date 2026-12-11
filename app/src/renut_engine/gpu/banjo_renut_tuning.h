@@ -307,6 +307,18 @@ enum DrawSwitchId : uint8_t {
   kDsUserClipPlane,  // pgr4-nx (2026-12-09): rr6_user_clip_plane
   kDsClipPlaneSkip,  // pgr4-nx (2026-12-09): deadpool_clip_plane_skip
   kDsRound3Keeps,  // port 659 (renut_draw_round3_keeps)
+  kDsCullBoth,  // pgr4-nx (2026-12-09): the draw-state keys read, and sasrt_gpu_skip_cull_both's
+  kDsInertDraws,  // pgr4-nx (2026-12-09): sasrt_gpu_skip_inert_draws' gpu_round answer
+  kDsFastPrefetchesLate,  // pgr4-nx (A/B 574)
+  kDsMeshPrefetchHitLines,  // pgr4-nx (A/B 575)
+  kDsTargetWritesPrefetchOff,  // pgr4-nx (A/B 576)
+  kDsKeptHeadersPrefetch,  // pgr4-nx (A/B 580)
+  kDsTextureMemo16k,  // pgr4-nx (A/B 581)
+  kDsMeshObjects16k,  // pgr4-nx (A/B 582)
+  kDsChainFieldsSkip,  // pgr4-nx (A/B 583)
+  kDsRecordOpsInline,  // pgr4-nx (A/B 588)
+  kDsZeroStreamOnce,  // pgr4-nx (A/B 590)
+  kDsGiveBatchBig,  // pgr4-nx (A/B 592)
   kDsCount,
   // renut_draw_switch_table, set once as the render thread starts (LatchTuning); kept by the reset. pgr4-nx (A/B 551):
   // the table's last byte (192 bytes now: 127 entries filled its first two lines).
@@ -395,8 +407,11 @@ RENUT_SWITCH_HOT(DrawRound3KeepsOn, kDsRound3Keeps)
 std::filesystem::path NextToExecutable(const std::string &path);
 
 // Starts 'fn' on a thread that is never joined: a std::thread elsewhere, a pthread with 'stack_bytes' of stack on the
-// Switch (std::thread::detach throws there, and std::thread cannot choose its stack).
-void StartLongLivedThread(void (*fn)(), size_t stack_bytes);
+// Switch (std::thread::detach throws there, and std::thread cannot choose its stack). Port 680 (prototype-nx,
+// renut_thread_start_fallback): false when no thread could be made on the Switch (logged, never a throw); a caller whose
+// thread is a helper (`optional`, which no caller passes yet) goes on without it; any other caller gets the old
+// std::thread fallback after the retries and the libnx attempt, so a missing essential thread never goes unnoticed.
+bool StartLongLivedThread(void (*fn)(), size_t stack_bytes, bool optional = false);
 
 // Port 431 (Theft4-NX; renut_name_host_threads): names the calling host thread for the CPU profiler and the named
 // thread tables (switch_thread_priorities, _cores), after its own priority and core; nothing off the Switch or with the
@@ -440,7 +455,16 @@ bool UploadCached();
 [[gnu::always_inline]] inline bool StoreCardsVerifyOn() {  // pgr4-nx (A/B 548)
   return DrawSwitchValue(kDsStoreCardsVerify, [] { return Latch().store_cards_verify; });
 }
-void CountCards(uint64_t bytes, bool clean);
+// pgr4-nx (2026-12-09, the inlining pass): inline (a call at every PagesClean, 0.15 % in e105).
+extern std::atomic<uint64_t> g_cards_clean, g_cards_clean_bytes, g_cards_dirty;
+inline void CountCards(uint64_t bytes, bool clean) {
+  if (clean) {
+    g_cards_clean.store(g_cards_clean.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+    g_cards_clean_bytes.store(g_cards_clean_bytes.load(std::memory_order_relaxed) + bytes, std::memory_order_relaxed);
+  } else {
+    g_cards_dirty.store(g_cards_dirty.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+  }
+}
 void CountCardsMissed(uint64_t bytes);
 // banjo-nx (2026-10-23, batch 6, banjo_renut_kick_reuse): an earlier kick's fetch copy (kind 0) or converted stream (1)
 // of this frame drawn again instead of a new one; kind 2: verify mode found its bytes stale (not used).
@@ -651,6 +675,26 @@ bool ProgressiveSubmitOn();  // port 164 (banjo_deko3d_progressive_submit)
 // banjo_renut_smaa (2026-10-21): SMAA on the final composite (render/smaa.cpp); false in the off half of the in-run A/B
 // (target 19). Its preset (1 medium, 2 high), luma threshold and the composite's pixel shaders (hex, comma separated).
 bool SmaaOn();
+// pgr4-nx (2026-12-11): each console mode's anti-aliasing (renut_aa_handheld / _docked: Off, SMAA, FXAA; unset: SMAA's
+// keys), worked out once a frame with the console's mode (NoteConsoleMode). SmaaOn and FxaaOn answer from it.
+constexpr int32_t kAaOff = 0, kAaSmaa = 1, kAaFxaa = 2;
+int32_t AaMode();
+bool FxaaOn();  // FXAA on the final composite (render/fxaa.cpp)
+// pgr4-nx (2026-12-11, renut_fxaa_fused): FXAA folded into the bilinear upscale (render/ui_scale.cpp).
+bool FxaaFusedOn();
+// pgr4-nx (2026-12-11, renut_smaa_fused): SMAA's blend folded into the bilinear upscale (render/ui_scale.cpp).
+bool SmaaFusedOn();
+// pgr4-nx (2026-12-11, renut_diag_bench_cycle "fc:N" / "fm:N"): the phase's renut_fxaa_copy / renut_fsr_masked, -1 none.
+int32_t BenchFxaaCopy();
+int32_t BenchFsrMasked();
+// FSR 1's sharpening (banjo_renut_upscale_filter 2): renut_fsr_sharpness's stops as RCAS's linear factor.
+float FsrSharpnessLinear();
+// pgr4-nx (2026-12-11): renut_fsr_flat (EASU's and RCAS's flat test), renut_fxaa_threshold / _min (FXAA's edge test).
+float FsrFlat();
+// pgr4-nx (2026-12-11): renut_fsr_masked (or renut_diag_bench_cycle "fm:N"): FSR 1 in three passes, its mask.
+bool FsrMaskedOn();
+float FxaaThreshold();
+float FxaaThresholdMin();
 // Port 540 (pgr3-nx): MSAA and SMAA per console mode. MsaaPerMode / SmaaPerMode: the per-mode keys (msaa_level_handheld /
 // _docked, banjo_renut_smaa_handheld / _docked) rule (decided once; false for a config that sets only msaa_level /
 // banjo_renut_smaa, or with renut_msaa_smaa_per_mode off); the game menu shows a row for each mode then.
@@ -723,6 +767,10 @@ int32_t RenderHeightHandheld();
 int32_t RenderHeightDocked();
 int32_t DisplayHeightDocked();
 int UpscaleFilter();
+// pgr4-nx (2026-12-11, renut_diag_bench_cycle): at each GPU profile report, the next phase after N reports (render
+// thread); the current phase's text, "" when off (the report line names it).
+void BenchCycleOnReport();
+std::string BenchCyclePhase();
 bool HostMipsOn();  // banjo_renut_host_mips (read at start)
 void CountUiUpscale(bool scaled);
 // A UI depth target filled (true), or a draw that kept a depth target smaller than its colour target (false).

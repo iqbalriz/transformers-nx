@@ -117,8 +117,10 @@ The work, in order
         behind with the reason.
    - The original project's work since the point the base last took anything from it: each piece sorted the same way.
    - The base's Katamari layer, which goes: app\src\katamari_keys.cpp and its hooks, the Katamari lists and natives,
-     pgo\ and pgo-inplace\, its tomls and tools\make_katamari_tomls.py, dist\switch\katamari-nx, its DLC pack list, its
-     shader file records.
+     game-code batch 1's lists from Katamari's runs (app\indirect_promotions.txt, app\indirect_no_cache.txt,
+     app\config\hot_edges.txt and hot_functions.txt, app\src\cpu\hot\localized*.txt, out\hot_insns.json and
+     hot_entries.json; tools\ult_port_sync.py skips them since port 716), pgo\ and pgo-inplace\, its tomls and
+     tools\make_katamari_tomls.py, dist\switch\katamari-nx, its DLC pack list, its shader file records.
    Record the base commit the branch starts from (docs\ultimate-sync.md): later base ports come in with
    tools\ult_port_sync.py --range <that commit>..<base commit>.
    The player's install (<PLAYER_FILES>) must keep working: keep the folder, the NRO's name and the toml's name. The
@@ -185,7 +187,8 @@ The work, in order
       - "stack forwards ... checked against the real load: N; 0 differences" (SSASR_CALL_RELOADS is checked again with
         it on), and the indirect call census: `python tools\indirect_promotions.py --census <every scene's file>
         --gen app\generated` makes this game's app\indirect_promotions.txt again (against the original project's
-        list: the rebased code's call sites);
+        list: the rebased code's call sites), and `python tools\indirect_no_cache.py <file> --out
+        app\indirect_no_cache.txt` its polymorphic sites (game-code idea 72);
       - "[audio] channels with sound" (step 5's stereo check);
       - the threading keys (ports 401-404): the script's "Threading keys" line (handle lookups, critical-section
         waits, mutant waits, PulseEvent and SignalObjectAndWait on an event); l turns on each whose census is fine.
@@ -396,8 +399,9 @@ The work, in order
         0), by an A/B of render-thread ms and fps.
       - Dynamic resolution slow to follow a change of scene: banjo_renut_dynamic_down_s,
         banjo_renut_dynamic_down_to_room and banjo_renut_dynamic_average_weight (port 617; F3NX: 0.5, true, 0.15).
-      - A player build: input_lr_dpad_menus = false, input_lr_zl_ab_lap = false, and input_achievements_zl_zr_right =
-        true when the game has achievements (port 621).
+      - A player build: since port 715 input_lr_dpad_menus and input_lr_zl_ab_lap are false by default (only the game
+        menu's A+B+X+Y+L+R and L+R+ZR's controller applet open anything); input_achievements_zl_zr_right = true when
+        the game has achievements (port 621). A developer's toml sets the first two true for the SDK's windows.
       - A game whose disc dump needs its title update's executable: UserModule::SetXexConverter (port 622) can turn the
         disc's into it at load (F3NX's f3_tu3_convert.cpp is an example; the patch made from the player's own files).
       - The original project's own forms of these (FNV-NX's split, Bink read-ahead and scene-depth handoff, F3NX's):
@@ -444,6 +448,29 @@ The work, in order
    differences, counts showing it was reached; a guard build with banjo_hot_poison_dead on). The original project's
    hand-written natives are grafted only where the base's machine copies do not already cover them, each checked
    against the generated code.
+   - Game-code batch 1's per-game data (docs/game-code-ideas.md; its ideas are on in the base and read these
+     files, each optional: without one its ideas change nothing). Make each from this game's own runs:
+     - The counted run: a PC run of the scenes this port measures with `--banjo_hot_count=true`, then
+       `python tools/hot_insns.py` (out/hot_insns.json and out/hot_entries.json: ideas 113 and 117) before the next
+       post_codegen, and again after every change to the copies (the counts belong to the copies' block maps).
+     - The indirect calls, refilled: a census (step 6 a's --banjo_diag_indirect_census) of the build that
+       already has the promotions sees only their misses, so merge, never replace:
+       `python tools/indirect_promotions.py --census <file> --gen app/generated --min-single 90 --merge
+       app/indirect_promotions.txt --out app/indirect_promotions.txt` (ideas 74, 112, 128: every old promotion
+       stays), and `python tools/indirect_no_cache.py <file> --out app/indirect_no_cache.txt` (idea 72: the
+       polymorphic sites without the one-entry cache).
+     - From a console PGO run (the .gcda files in pgo-inplace/, step 9's instrumented build):
+       `python tools/pgo_hot_edges.py pgo-inplace --out app/config/hot_edges.txt` (idea 71: the busy leaves copied
+       into their callers), `python tools/hot_layout.py --make-list-pgo pgo-inplace --out
+       app/config/hot_functions.txt` (idea 67: the generated functions the run entered, together), and
+       `python tools/switch_hot_bulk.py --pgo pgo-inplace --write app/src/cpu/hot/localized_bulk.txt --merge`
+       (ideas 23-25, 121, 139: callers of copies, busy functions still without one). post_codegen reads
+       pgo-inplace/ itself (idea 25's cold copies, idea 95's closure order). Each of these changes the generated
+       code, so the training run a release ships with comes after them (step 9).
+     - After each: the PC verify and poison runs, tools/tests/localize_inlined_cap_test.py, and the Switch build's
+       time (minutes; hours mean members inlined inside members multiplied: game-code-ideas.md's "Bugs").
+       Batch 1's four measured-slower parts stay off (ideas 70, 98, 127, 142: docs/off-by-default.md section 18)
+       unless this game's own console A/B says otherwise.
 8. Smaller game files, if the last release has not done them: the movies to H.265 and the audio to Opus
    (docs/media-compression.md, all of it, before any code). Each re-encode is a stand-in, NAME.x, that the SDK shows to
    the game as NAME: the same size, every header, index and table byte as the game reads it, only the picture or sound

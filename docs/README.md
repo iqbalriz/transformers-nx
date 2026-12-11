@@ -24,6 +24,7 @@ says otherwise. A new port's differ wherever they name the game: its manifest, i
 | Compile the game's shader variants before the console asks, or make the shader cache smaller | [shader-variant-predictor.md](shader-variant-predictor.md): the variant predictor (the whole game's variants from one recorded session), the resolution copies, the compressed (version 2) DKSH cache, and the installer's coverage levels |
 | Make the game's files smaller on the SD card | [media-compression.md](media-compression.md): H.265 movies, Opus audio, LZ4 / ZXC packing, every format the ports met, the encoder settings, the traps |
 | Fix a crash the code generation caused | [codegen-crash-fixes.md](codegen-crash-fixes.md): the kinds of bug, and the scans that find more of each |
+| Find a game's XDK build, and the XDK library natives our ports have for it | [xdk-versions.md](xdk-versions.md) |
 | Port a game built with a later XDK | [xdk-notes.md](xdk-notes.md) |
 | See a whole port, step by step | [katamari-notes.md](katamari-notes.md) |
 
@@ -43,6 +44,7 @@ what in it still applies.
 | [changelog.md](changelog.md) | Reference | One line per port from port 44 on (ports 1-43 are the first round, in the README's "What's in it") |
 | [off-by-default.md](off-by-default.md) | Reference | The switches that are off and why: fixes that break another game's picture, faster forms that are not exact, speed-ups the console measured as slower or as no gain, trials |
 | [render-thread-turn-offs.md](render-thread-turn-offs.md) | Reference | blur-nx's (2026-11-20): the render thread's per-game checks and the job threads' tags check a port can turn off, each with its cost, the log line that decides it and what the ports found; the measurements a player's build turns off |
+| [xdk-versions.md](xdk-versions.md) | Reference | The XDK build of each of our 35 ported games (title updates, kernel imports, compiler), how they were read, and the XDK library functions our ports have hand-written natives for, by build |
 | [xdk-notes.md](xdk-notes.md) | Reference | What ports at a later XDK met: hooks, the device layout |
 | [hand-and-machine-optimising-guide.md](hand-and-machine-optimising-guide.md) | Guide | sasrt-nx's guide (2026-11-11): measuring first, machine copies, hand natives, the order that paid off, a checklist for one function |
 | [optimising-functions.md](optimising-functions.md) | Guide | The hot-function method written for Katamari: the machine track, the hand track, console profiles, checking, measuring, PGO |

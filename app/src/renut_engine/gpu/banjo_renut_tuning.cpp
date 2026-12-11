@@ -29,15 +29,18 @@
 #include <bit>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>  // pgr4-nx (2026-12-11): renut_diag_bench_cycle
 #include <filesystem>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>  // pgr4-nx (2026-12-11): renut_diag_bench_cycle
 
 #include <rex/platform.h>
 
 #if REX_PLATFORM_SWITCH
 #include <pthread.h>
+#include <switch.h>  // port 680 (prototype-nx): StartLongLivedThread's threadCreate fallback
 #include <rex/sys_counters.h>  // deadpool-nx (deadpool_switch_profiler_counters): RexSwitchPerfAdd
 #include "profiler/switch_cpu_profiler.h"  // banjo-nx (2026-10-28): the A/B halves' CPU a frame
 // Port 431 (Theft4-NX's U20): a thread's name (sdk/src/ui/switch_perf.cpp; libnx's handle of the calling thread).
@@ -50,6 +53,8 @@ extern "C" uint32_t threadGetCurHandle(void);
 #include <plume_vulkan.h>  // the VkPipeline of a plume pipeline (BeforePipelineBind)
 #endif
 
+#include <cctype>  // pgr4-nx (2026-12-11): renut_aa_* compared without case
+#include <cmath>
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/logging.h>
@@ -76,6 +81,13 @@ REXCVAR_DECLARE(int32_t, banjo_background_compile_core);
 // banjo-nx (2026-10-27, the user's request: NetherSX2_nx's 4-core mode). See sdk/src/core/threading_switch.h.
 // OFF by default since the first four-core console run (2026-10-27): with them there, core 3 (half the system's) was
 // full at times and audio stuttered; they run on banjo_background_compile_core again.
+// Port 681 (prototype-nx, 2026-12-09, the renderer's report on the game thread: 3.1 ms on average, 15 ms at worst):
+// the seconds between the renderer's reports in the log; 10: as before.
+REXCVAR_DEFINE_INT32(prototype_report_seconds, 10, "Banjo/Renut",
+                     "Port 681 (prototype-nx): seconds between the renderer's reports in the log (the [renut] N s lines "
+                     "and the ones with them; built on the game thread). 10: as before; a shipping config can say 60")
+    .range(10, 600)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(banjo_system_core_compiles, false, "Banjo/Threads",
                     "When the process has the system core (four cores granted, banjo_system_core 1 or 2): the uam "
                     "shader compiles and the pipeline prebuild workers run there instead of on "
@@ -461,8 +473,84 @@ REXCVAR_DEFINE_BOOL(banjo_renut_host_mips, true, "Banjo/Enhancements",
 REXCVAR_DEFINE_INT32(banjo_renut_upscale_filter, 0, "Banjo/Enhancements",
                      "The scaling of the 3D image from banjo_renut_render_height_* to the display's resolution "
                      "(2026-10-21): 0 = bilinear (one sample a pixel: the cheapest; the user's choice, every config), "
-                     "1 = bicubic Catmull-Rom (five bilinear samples a pixel, sharper)")
-    .range(0, 1);
+                     "1 = bicubic Catmull-Rom (five bilinear samples a pixel, sharper), 2 = AMD FidelityFX Super "
+                     "Resolution 1 (pgr4-nx 2026-12-11: EASU's edge-adaptive upscale, then RCAS's sharpening, "
+                     "renut_fsr_sharpness; render/ui_scale.cpp), 3 = nearest (the nearest texel: the cheapest pass, "
+                     "blocky), 4 = the Switch GPU's 2D engine scaling linearly (no shader), 5 = FSR 1 Lite (pgr4-nx "
+                     "2026-12-11: EASU alone, no RCAS: cheaper, a little softer). The game menu's Upscaling row: 3, 0, "
+                     "2 (FSR Full) or 5 (FSR Lite)")
+    .range(0, 5);
+// pgr4-nx (2026-12-11, the user: "could we also add FSR1 as an upscaling option ... also optimise as much as possible"):
+// RCAS's sharpness in stops (AMD's scale: 0 the sharpest, each stop halves it), with banjo_renut_upscale_filter 2.
+// pgr4-nx (2026-12-11, the user: FXAA at 40-45 % of SMAA's cost, FSR 1 at 40-45 % of its first form's): the thresholds
+// that decide which pixels take the full filter. FSR: a pixel whose taps' green spans less than renut_fsr_flat takes
+// the bilinear sample (EASU) or stays as it is (RCAS). FXAA: an edge needs a contrast of renut_fxaa_threshold against
+// its brightest luma, and at least renut_fxaa_threshold_min.
+REXCVAR_DEFINE_DOUBLE(renut_fsr_flat, 1.0 / 32.0, "Renut",
+                      "FSR 1 (banjo_renut_upscale_filter 2): a pixel whose neighbourhood's green spans less than this "
+                      "takes the bilinear sample in EASU and no sharpening in RCAS (cheaper, the same picture where "
+                      "there is no edge); 0: every pixel filtered")
+    .range(0.0, 0.25);
+REXCVAR_DEFINE_DOUBLE(renut_fxaa_threshold, 0.125, "Renut",
+                      "FXAA: the local contrast an edge needs, relative to its brightest luma (the console form's 0.125; "
+                      "higher: fewer pixels smoothed, cheaper)")
+    .range(0.03, 0.5);
+REXCVAR_DEFINE_DOUBLE(renut_fxaa_threshold_min, 0.0625, "Renut",
+                      "FXAA: the least contrast an edge needs, in dark areas (0.05-0.0833 in FXAA's presets)")
+    .range(0.0, 0.25);
+REXCVAR_DEFINE_DOUBLE(renut_fsr_sharpness, 0.25, "Renut",
+                      "FSR 1's sharpening (RCAS) with banjo_renut_upscale_filter 2, in stops: 0 the sharpest, each stop "
+                      "half as sharp (AMD's scale); 0.25 by default")
+    .range(0.0, 2.0);
+// pgr4-nx (2026-12-11, the user: FSR 1 at 2.5-3.0 ms): FSR 1 in three passes (render/ui_scale.cpp): the bilinear sample
+// everywhere with a depth mask of the pixels EASU and RCAS change (shaders/host/fsr_flat_ps.hlsl), then each where the
+// mask says (the depth test drops the rest before they are shaded). The same image; at an upscale only.
+REXCVAR_DEFINE_BOOL(renut_fsr_masked, false, "Renut",
+                    "FSR 1 (banjo_renut_upscale_filter 2) in three passes: a flat pass marks the pixels EASU and RCAS "
+                    "change, then each runs there alone. The same image");
+// pgr4-nx (2026-12-11, the user: "could we implement FXAA as an anti aliasing option so instead of SMAA handheld/docked
+// it will say Handheld anti-aliasing with No SMAA or FXAA as an option"): each console mode's anti-aliasing of the 3D
+// image, the game menu's two rows: "Off", "SMAA" (banjo_renut_smaa's passes) or "FXAA" (render/fxaa.cpp: one pass,
+// cheaper than SMAA). Unset (the default ""): SMAA's keys as before (banjo_renut_smaa_handheld / _docked, or
+// banjo_renut_smaa): on is "SMAA", off "Off" (LatchAaKeys writes that into the key at start, so the menu shows it).
+// pgr4-nx (2026-12-11, the user: the console runs shorter): settings taken in turn during one run, so one boot measures
+// several (the GPU profile's labels per phase). Phases separated by ',': "aa:off", "aa:smaa", "aa:fxaa" (the anti-
+// aliasing), "up:N" (banjo_renut_upscale_filter N), "msaa:N" (msaa_level N), "fu:N" / "su:N" (renut_fxaa_fused / renut_smaa_fused), "fc:N" (renut_fxaa_copy),
+// "fm:N" (renut_fsr_masked); each holds for
+// renut_diag_bench_cycle_reports GPU profile reports (renut_gpu_profile on), then the next, round. Each report's line
+// names its phase ("[cycle aa:smaa]"); the first of a phase mixes the two (frames in flight): the reader skips it.
+REXCVAR_DEFINE_STRING(renut_diag_bench_cycle, "", "Renut/Diagnostics",
+                      "Diagnostics: settings in turn at the GPU profile's reports (aa:off|smaa|fxaa, up:N, msaa:N, fu:N, su:N, fc:N, fm:N, "
+                      "separated by commas); empty off")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_INT32(renut_diag_bench_cycle_reports, 4, "Renut/Diagnostics",
+                     "Diagnostics: GPU profile reports each phase of renut_diag_bench_cycle holds")
+    .range(1, 1000)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+// pgr4-nx (2026-12-11, the user: "fold FXAA into the upscale"): FXAA and the bilinear upscale in one pass
+// (shaders/host/fxaa_upscale_ps.hlsl) when FXAA's image is upscaled with banjo_renut_upscale_filter 0; false: FXAA into
+// its texture, then the upscale reads it (two passes). Off: e170's console A/B at 612p to 720p had the one pass at
+// 4.23 ms against the two passes' 1.80 (FXAA 1.22, the upscale 0.58): each output pixel redoes FXAA for the edge texels
+// of its 2x2 footprint, and 26 % of the city's source texels are edges (FXAA's edge path 1.05 times an output pixel
+// against 0.19; 56 % of the 32-pixel warps on the slow path).
+REXCVAR_DEFINE_BOOL(renut_fxaa_fused, false, "Renut",
+                    "FXAA with the bilinear upscale after it: both in one pass (no FXAA texture written and read "
+                    "again; slower on the console: 4.23 ms against 1.80). false: two passes");
+// pgr4-nx (2026-12-11, the user: "try the SMAA blend as well it's OK that's its not identical"): SMAA's blend and the
+// bilinear upscale in one pass (shaders/host/smaa_upscale_ps.hlsl; its edge pass then writes no colour copy) when
+// SMAA's image is upscaled with banjo_renut_upscale_filter 0. Not the two-pass form's bytes (no rounding in between).
+// Off: e171's console A/B at 612p to 720p, SMAA's labels with the upscale and the HUD's: 2.91 ms against the separate
+// passes' 2.57 (the edge pass without its colour copy 0.12 ms cheaper, but the one pass 1.43 against the blend's 0.29
+// and the upscale's 0.66: each output pixel blends the weighted texels of its 2x2 footprint again).
+REXCVAR_DEFINE_BOOL(renut_smaa_fused, false, "Renut",
+                    "SMAA with the bilinear upscale after it: its blend in the upscale's pass (no blend pass, no colour "
+                    "copy; slower on the console: 2.91 ms against 2.57). false: separate passes");
+REXCVAR_DEFINE_STRING(renut_aa_handheld, "", "Renut",
+                      "Handheld mode's anti-aliasing of the game's 3D image: Off, SMAA or FXAA (cheaper than SMAA). "
+                      "Unset: SMAA as banjo_renut_smaa_handheld (or banjo_renut_smaa) says. Applied at once");
+REXCVAR_DEFINE_STRING(renut_aa_docked, "", "Renut",
+                      "TV mode's (docked) anti-aliasing of the game's 3D image: Off, SMAA or FXAA (cheaper than SMAA). "
+                      "Unset: SMAA as banjo_renut_smaa_docked (or banjo_renut_smaa) says. Applied at once");
 REXCVAR_DEFINE_INT32(banjo_renut_diag_smaa_compare_s, 0, "Banjo/Diagnostics",
                      "banjo_renut_smaa comparison pictures (2026-10-21): every N seconds the same frame's 3D image "
                      "before and after SMAA (the HUD not drawn yet) as capturas/smaa_NNN_off.tga and _on.tga next to "
@@ -1189,10 +1277,13 @@ struct Stats {
     uint64_t game_frames = 0, render_frames = 0, gpu_frames = 0;
     double render_ms = 0.0, gpu_ms = 0.0, seconds = 0.0;
     double cpu_ms = 0.0;  // banjo-nx (2026-10-28): every registered thread's CPU time in the half (Switch)
+    double main_ms = 0.0;  // pgr4-nx (2026-12-10): the main game thread's CPU time in the half (Switch)
+    double stage_ms = 0.0;  // pgr4-nx (2026-12-10): the deko3d command stage's CPU time in the half (core 3)
     uint64_t draws = 0;   // sasrt-nx (2026-11-09; port 54): the half's draws (g_ab_draws)
   };
   Half total, halves[2];   // halves[1]: the part on, [0]: off
   int half = 1;            // the half now running (the render thread applies it)
+  bool flip = false;       // pgr4-nx (2026-12-09, renut_ab_balance): this pair runs its off half first
   int applied = -1;        // the half the render thread applied last (2026-10-20: target * 2 + half)
   // banjo-nx (2026-10-20, banjo_renut_ab_targets): the list's halves by target, and the place in it.
   // banjo-nx (2026-10-27): 64 (targets 32-40 exist; AbTargets dropped them at 32). 2026-10-28: 128 (target 64, A/B of the
@@ -1202,6 +1293,8 @@ struct Stats {
   uint32_t cycle = 0;
   std::chrono::steady_clock::time_point half_start{};
   uint64_t cpu_mark = 0;  // banjo-nx (2026-10-28): TotalThreadTicks at the half's start
+  uint64_t main_mark = 0;  // pgr4-nx (2026-12-10): the main game thread's ticks at the half's start
+  uint64_t stage_mark = 0;  // pgr4-nx (2026-12-10): the stage thread's ticks at the half's start
 };
 Stats g_stats;
 
@@ -1212,6 +1305,24 @@ double ProcessCpuMs() {
   return double(os::switch_cpu_profiler::TotalThreadTicks()) / 19200.0;
 #else
   return 0.0;
+#endif
+}
+// pgr4-nx (2026-12-10, the game thread's host code): the game thread's CPU ticks so far, read at the Swap by the thread
+// that swaps (StatsGameFrame: PGR4's Main XThread, which draws), so a game-thread change's gain is its CPU time a frame
+// (0 off the Switch). (A lookup by the thread's name found none: e144's A/B lines had no main thread.)
+uint64_t MainThreadTicks() {
+#if REX_PLATFORM_SWITCH
+  return os::switch_cpu_profiler::CurrentThreadTicks();
+#else
+  return 0;
+#endif
+}
+// pgr4-nx (2026-12-10, core 3's host threads): the deko3d command stage's CPU ticks so far (0: no stage thread).
+uint64_t StageThreadTicks() {
+#if REX_PLATFORM_SWITCH
+  return os::switch_cpu_profiler::ThreadTicksOfHandle(record::StageThreadHandle());
+#else
+  return 0;
 #endif
 }
 
@@ -1467,6 +1578,42 @@ const char *AbName(int target) {
   case 571: return "the GPU profile's targets label marked without binding the targets again (renut_profile_mark_kept)";
   case 572: return "the render thread's given-back list on its own cache line";
   case 573: return "a delta chunk's one field from a 512-byte table (renut_chunk_field_one)";
+  case 574: return "the fast path's early prefetches left to FillTextures (renut_fast_prefetches_late; 178's off half)";
+  case 575: return "the mesh object's prefetch: the four lines a hit reads (renut_mesh_prefetch_hit_lines)";
+  case 576: return "the targets' write counters not prefetched (renut_target_writes_prefetch_off)";
+  case 577: return "the ring run's next-draw prefetches (off half: none)";
+  case 578: return "WholeGeometryTry's index buffer header prefetch (off half: none; 465's stays)";
+  case 579: return "the literal runs' arrays not prefetched at a shader change";
+  case 580: return "the kept texture slots' headers prefetched at the fast path's start (renut_kept_headers_prefetch)";
+  case 581: return "the texture memo as 4,096 sets of four (renut_texture_memo_16k)";
+  case 582: return "the mesh objects as 8,192 sets of two (renut_mesh_objects_16k)";
+  case 583: return "no chunk fields beside the words' (renut_chain_fields_skip)";
+  case 584: return "a ring run's next delta prefetched whole (renut_ring_run_delta_lines)";
+  case 585: return "the bound state reset in place (renut_reset_bound_in_place)";
+  case 588: return "the draws' and binds' commands emitted inline (renut_record_ops_inline)";
+  case 589: return "the upload model's replay fields cleared only after it ran (Bound::upload_replay_set)";
+  case 590: return "the zero stream bound once a command list (renut_zero_stream_once)";
+  case 592: return "the render thread's captures given back to the pool 128 at a time (renut_capture_give_batch_128)";
+  case 593: return "the deltas from the setters' marks, PGR4's startup chunk compared (renut_marks_learn)";
+  case 594: return "a marked delta's buffer not prefetched for writing (renut_delta_out_prefetch_off)";
+  case 595: return "SetStreamSource asks for the previous buffer's header first (renut_stream_prev_prefetch)";
+  case 596: return "the setters' marked chunks taken without a compare (renut_marks_blind_take, #45)";
+  case 597: return "the dirty constant groups copied without a compare (renut_groups_uncompared, #5 off)";
+  case 598: return "the next setter's guest header asked for from the last frame's sequence (renut_header_prefetch_ahead)";
+  case 599: return "the deko3d stage's stream line ahead of the peek cursor asked for (renut_stage_peek_lead)";
+  case 600: return "the next setter's previous resource's header asked for too (renut_header_prefetch_old)";
+  case 601: return "the next draw's delta buffer asked for for writing at a draw's end (renut_next_delta_prefetch)";
+  case 602: return "the stage's bindTextures asks for the newly bound textures' objects early (renut_stage_mark_prefetch)";
+  case 603: return "the stage's peek cursor's second, further line asked for (renut_stage_peek_lead_far)";
+  case 604: return "the game thread's captures taken 512 before the free list's end, not from it (renut_capture_reuse_older)";
+  case 605: return "the game thread's captures taken 512 before the free list's end, not 128 (renut_capture_reuse_older)";
+  case 606: return "the draw's switches from one cache line, set once a frame (renut_draw_hot_line)";
+  case 607: return "SetTexture's six fetch words worked out first and written as a group (renut_set_texture_batch)";
+  case 608: return "no chain shadow line asked for at each setter write (renut_setter_shadow_prefetch_off)";
+  case 609: return "the stack header test with its switches from the draw's line (renut_stack_headers_fast)";
+  case 610: return "the setters' switches and globals from one cache line (renut_setter_hot_line)";
+  case 611: return "the draw push's switches from one line, the tile twin hook only when armed (renut_push_hot_line)";
+  case 612: return "the drawing device's slot and bytes from the setter line in DeviceAt (renut_setter_device_cached)";
   default: {
     // sasrt-nx (2026-11-08): the GPU round's items (sasrt_gpu_round.h: 90 and up).
     const char *name = sasrt::gpu_round::AbName(target);
@@ -1513,12 +1660,24 @@ const std::vector<int> &AbTargets() {
   return list;
 }
 // The target the A/B switches now (requires g_stats.mutex).
+REXCVAR_DEFINE_BOOL(renut_ab_balance, true, "Renut/Diagnostics",
+                    "The in-run A/B: every other pair runs its off half first, and the targets' order turns by one "
+                    "each round, so no place in the cycle favours a target or a half. false: on then off, the same "
+                    "order every round, as before")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+bool AbBalanceOn() {
+  static const bool on = REXCVAR_GET(renut_ab_balance);
+  return on;
+}
 int AbTargetLocked() {
   const std::vector<int> &list = AbTargets();
   if (list.empty())
     return REXCVAR_GET(banjo_renut_ab_target);
-  return list[g_stats.cycle % list.size()];
+  const size_t n = list.size();
+  return list[(g_stats.cycle + (AbBalanceOn() ? g_stats.cycle / n : 0u)) % n];  // pgr4-nx: turned each round
 }
+// pgr4-nx (2026-12-09, renut_ab_balance): 1 while the part is on (the half running, and the pair's order).
+inline int OnHalfLocked() { return (g_stats.half == 1) != g_stats.flip ? 1 : 0; }
 
 // Render thread: the part as the half says.
 void AbApply(int target, bool on) {
@@ -1538,6 +1697,7 @@ void AbApply(int target, bool on) {
     renut::gpu::native::g_touch_compare = on && REXCVAR_GET(banjo_renut_touch_compare);
   if (target == 27)
     renut::gpu::native::g_tags_apart = on && REXCVAR_GET(banjo_renut_tags_apart);
+  renut::gpu::native::SyncSetterHot();  // pgr4-nx (2026-12-11, A/B 610): the setter line's copies
 #if defined(PLUME_DEKO3D)
   if (target == 39)  // banjo-nx (2026-10-27): plume's flag
     plume::Deko3DSetTextureSkip(on && REXCVAR_GET(banjo_deko3d_texture_skip));
@@ -1616,17 +1776,25 @@ void StatsGameFrame() {
     return;
   }
   ++g_stats.total.game_frames;
-  ++g_stats.halves[g_stats.half].game_frames;
+  ++g_stats.halves[OnHalfLocked()].game_frames;
   // Each frame's time goes to the half it ran in, so a half still running at a report counts what it has so far.
-  g_stats.halves[g_stats.half].seconds += std::chrono::duration<double>(now - g_stats.last_frame).count();
+  g_stats.halves[OnHalfLocked()].seconds += std::chrono::duration<double>(now - g_stats.last_frame).count();
   g_stats.last_frame = now;
   int target = AbTargetLocked();
   if (target && std::chrono::duration<double>(now - g_stats.half_start).count() >= double(REXCVAR_GET(banjo_renut_ab_s))) {
     // banjo-nx (2026-10-28): the ending half's CPU time (the first half's mark is taken at its first switch: none).
     const double cpu = ProcessCpuMs();
     if (g_stats.cpu_mark && cpu * 19200.0 > double(g_stats.cpu_mark))
-      g_stats.halves[g_stats.half].cpu_ms += cpu - double(g_stats.cpu_mark) / 19200.0;
+      g_stats.halves[OnHalfLocked()].cpu_ms += cpu - double(g_stats.cpu_mark) / 19200.0;
     g_stats.cpu_mark = uint64_t(cpu * 19200.0);
+    const uint64_t main = MainThreadTicks();  // pgr4-nx (2026-12-10)
+    if (g_stats.main_mark && main > g_stats.main_mark)
+      g_stats.halves[OnHalfLocked()].main_ms += double(main - g_stats.main_mark) / 19200.0;
+    g_stats.main_mark = main;
+    const uint64_t stage = StageThreadTicks();  // pgr4-nx (2026-12-10)
+    if (g_stats.stage_mark && stage > g_stats.stage_mark)
+      g_stats.halves[OnHalfLocked()].stage_ms += double(stage - g_stats.stage_mark) / 19200.0;
+    g_stats.stage_mark = stage;
     g_stats.half ^= 1;
     g_stats.half_start = now;
     // banjo-nx (2026-10-20, banjo_renut_ab_targets): after a target's off half (on, then off), the next target, on.
@@ -1641,15 +1809,19 @@ void StatsGameFrame() {
         to.gpu_ms += from.gpu_ms;
         to.seconds += from.seconds;
         to.cpu_ms += from.cpu_ms;
+        to.main_ms += from.main_ms;  // pgr4-nx (2026-12-10)
+        to.stage_ms += from.stage_ms;
         to.draws += from.draws;  // sasrt-nx (2026-11-09; port 54)
         g_stats.halves[h] = {};
       }
       ++g_stats.cycle;
+      g_stats.flip = AbBalanceOn() && (g_stats.cycle & 1u);  // pgr4-nx: every other pair off first
       target = AbTargetLocked();
     }
   }
   const double since = std::chrono::duration<double>(now - g_stats.last_report).count();
-  if (since < 10.0)
+  static const double report_seconds = double(std::clamp(REXCVAR_GET(prototype_report_seconds), 10, 600));  // port 681
+  if (since < report_seconds)
     return;
   // blur-nx (2026-11-17, the Renut audit's #31, a census): this report is built on the game thread at its Swap (the
   // Game Master in Blur), under g_stats.mutex; how long it takes is logged at its end (the next report says the last).
@@ -1789,9 +1961,15 @@ void StatsGameFrame() {
                          h.seconds > 0.0 ? double(h.game_frames) / h.seconds : 0.0,
                          h.render_frames ? h.render_ms / double(h.render_frames) : 0.0,
                          h.gpu_frames ? h.gpu_ms / double(h.gpu_frames) : 0.0, h.seconds,
-                         h.cpu_ms > 0.0 && h.game_frames
-                             ? fmt::format(", CPU {:.1f} ms a frame (all threads)", h.cpu_ms / double(h.game_frames))
-                             : std::string(),
+                         (h.cpu_ms > 0.0 && h.game_frames
+                              ? fmt::format(", CPU {:.1f} ms a frame (all threads)", h.cpu_ms / double(h.game_frames))
+                              : std::string()) +
+                             (h.main_ms > 0.0 && h.game_frames  // pgr4-nx (2026-12-10)
+                                  ? fmt::format(", main thread {:.2f} ms a frame", h.main_ms / double(h.game_frames))
+                                  : std::string()) +
+                             (h.stage_ms > 0.0 && h.game_frames  // pgr4-nx (2026-12-10): core 3's deko3d stage
+                                  ? fmt::format(", stage thread {:.2f} ms a frame", h.stage_ms / double(h.game_frames))
+                                  : std::string()),
                          // sasrt-nx (2026-11-09; port 54): the half's load, so halves that caught different
                          // scenes can be compared per draw
                          h.render_frames && h.draws
@@ -1814,9 +1992,15 @@ void StatsGameFrame() {
                          h.seconds > 0.0 ? double(h.game_frames) / h.seconds : 0.0,
                          h.render_frames ? h.render_ms / double(h.render_frames) : 0.0,
                          h.gpu_frames ? h.gpu_ms / double(h.gpu_frames) : 0.0, h.seconds,
-                         h.cpu_ms > 0.0 && h.game_frames
-                             ? fmt::format(", CPU {:.1f} ms a frame (all threads)", h.cpu_ms / double(h.game_frames))
-                             : std::string(),
+                         (h.cpu_ms > 0.0 && h.game_frames
+                              ? fmt::format(", CPU {:.1f} ms a frame (all threads)", h.cpu_ms / double(h.game_frames))
+                              : std::string()) +
+                             (h.main_ms > 0.0 && h.game_frames  // pgr4-nx (2026-12-10)
+                                  ? fmt::format(", main thread {:.2f} ms a frame", h.main_ms / double(h.game_frames))
+                                  : std::string()) +
+                             (h.stage_ms > 0.0 && h.game_frames  // pgr4-nx (2026-12-10): core 3's deko3d stage
+                                  ? fmt::format(", stage thread {:.2f} ms a frame", h.stage_ms / double(h.game_frames))
+                                  : std::string()),
                          // sasrt-nx (2026-11-09; port 54): the half's load, so halves that caught different
                          // scenes can be compared per draw
                          h.render_frames && h.draws
@@ -1914,7 +2098,17 @@ void StatsGameFrame() {
                   "{} upscale, not exact): {} composites scaled up for the HUD, {} drawn at the display's resolution, "
                   "{} depth targets scaled up for 3D drawn after the composite, {} draws testing a smaller depth "
                   "target", heights, DisplayHeightDocked(),
-                  UpscaleFilter() ? "bicubic" : "bilinear", scaled, full, depth, kept);
+                  // the base (hand-off 6): every filter by name (2 and 5 were reported as "bicubic")
+                  [] {
+                    switch (UpscaleFilter()) {
+                      case 1: return "bicubic";
+                      case 2: return "FSR 1 Full";
+                      case 3: return "nearest";
+                      case 4: return "2D engine";
+                      case 5: return "FSR 1 Lite";
+                      default: return "bilinear";
+                    }
+                  }(), scaled, full, depth, kept);
   }
   if (PushConstantsOn()) {
     REXLOG_INFO("[renut] pushed constants (banjo_deko3d_push_constants): {} draws, {:.1f} KB of float constants and "
@@ -1938,6 +2132,8 @@ void StatsGameFrame() {
     // banjo-nx (2026-10-19, latency batch 3): the display's refresh, the phase and input -> display.
     if (const std::string display = banjo::display_sync::Report(); !display.empty())
       REXLOG_INFO("[display] {}", display);
+    if (const std::string cadence = banjo::display_sync::CadenceReport(); !cadence.empty())  // port 697
+      REXLOG_INFO("[display] {}", cadence);
   }
   REXLOG_INFO("[renut] upload ring: {:.1f} MB cleaned (render-thread proposal 23); ranges cleaned by the cleaner "
               "thread {}, by the render thread {}; command lists submitted at a kick {} (banjo_deko3d_kick_submit)",
@@ -2077,15 +2273,15 @@ void StatsRenderThreadFrame(double busy_ms) {
     std::lock_guard lock(g_stats.mutex);
     ++g_stats.total.render_frames;
     g_stats.total.render_ms += busy_ms;
-    ++g_stats.halves[g_stats.half].render_frames;
-    g_stats.halves[g_stats.half].render_ms += busy_ms;
+    ++g_stats.halves[OnHalfLocked()].render_frames;
+    g_stats.halves[OnHalfLocked()].render_ms += busy_ms;
     {  // sasrt-nx (2026-11-09; port 54): the frame's draws to its half (this runs on the render thread, which counts them)
       static uint64_t last_draws = 0;
-      g_stats.halves[g_stats.half].draws += g_ab_draws - last_draws;
+      g_stats.halves[OnHalfLocked()].draws += g_ab_draws - last_draws;
       last_draws = g_ab_draws;
     }
     target = AbTargetLocked();
-    half = g_stats.half;
+    half = OnHalfLocked();  // pgr4-nx (renut_ab_balance): 1 on, 0 off
     // banjo-nx (2026-10-20, banjo_renut_ab_targets): a new target applies too (its half may be the last one's).
     apply = target && g_stats.applied != target * 2 + half;
     g_stats.applied = target * 2 + half;
@@ -2098,8 +2294,8 @@ void StatsGpuFrame(double ms) {
   std::lock_guard lock(g_stats.mutex);
   ++g_stats.total.gpu_frames;
   g_stats.total.gpu_ms += ms;
-  ++g_stats.halves[g_stats.half].gpu_frames;
-  g_stats.halves[g_stats.half].gpu_ms += ms;
+  ++g_stats.halves[OnHalfLocked()].gpu_frames;
+  g_stats.halves[OnHalfLocked()].gpu_ms += ms;
 }
 
 bool g_pmull_hash = false;
@@ -2174,15 +2370,141 @@ bool SmaaPerMode() {
 // anyway) so the per-draw SmaaOn() stays an atomic load: -1 before the first latch (then asked directly), 0 handheld,
 // 1 docked.
 static std::atomic<int32_t> g_mode_docked{-1};
-void NoteConsoleMode(bool docked) { g_mode_docked.store(docked ? 1 : 0, std::memory_order_relaxed); }
+// pgr4-nx (2026-12-11): the anti-aliasing in use (renut_aa_handheld / _docked, or SMAA's keys where those are unset),
+// worked out once a frame with the console's mode (its keys are strings, and SmaaOn is asked at every draw): -1 before.
+static std::atomic<int32_t> g_aa_mode{-1};
+static bool SmaaKeyFor(bool docked) {
+  return ::renut::gpu::PickByMode<bool>(SmaaPerMode(), SmaaPerMode() && docked, REXCVAR_GET(banjo_renut_smaa),
+                                        REXCVAR_GET(banjo_renut_smaa_handheld), REXCVAR_GET(banjo_renut_smaa_docked));
+}
+static bool SameText(const std::string &a, const char *b) {
+  size_t i = 0;
+  for (; i < a.size() && b[i]; ++i)
+    if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+      return false;
+  return i == a.size() && !b[i];
+}
+static int32_t AaModeNow(bool docked) {
+  const std::string v = docked ? REXCVAR_GET(renut_aa_docked) : REXCVAR_GET(renut_aa_handheld);
+  if (v.empty())
+    return SmaaKeyFor(docked) ? kAaSmaa : kAaOff;
+  return SameText(v, "SMAA") ? kAaSmaa : SameText(v, "FXAA") ? kAaFxaa : kAaOff;
+}
+void NoteConsoleMode(bool docked) {
+  g_mode_docked.store(docked ? 1 : 0, std::memory_order_relaxed);
+  g_aa_mode.store(AaModeNow(docked), std::memory_order_relaxed);
+}
+namespace {
+// renut_diag_bench_cycle: its phases (kind 0 aa, 1 up, 2 msaa, 3 fu, 4 su, 5 fc, 6 fm; value), the current phase's overrides (-1 none).
+struct BenchPhase {
+  int kind, value;
+  std::string name;
+};
+std::vector<BenchPhase> &BenchPhases() {
+  static std::vector<BenchPhase> phases = [] {
+    std::vector<BenchPhase> out;
+    const std::string spec = REXCVAR_GET(renut_diag_bench_cycle);
+    size_t at = 0;
+    while (at < spec.size()) {
+      size_t end = spec.find(',', at);
+      if (end == std::string::npos)
+        end = spec.size();
+      std::string item = spec.substr(at, end - at);
+      at = end + 1;
+      item.erase(std::remove(item.begin(), item.end(), ' '), item.end());
+      const size_t colon = item.find(':');
+      if (colon == std::string::npos)
+        continue;
+      const std::string key = item.substr(0, colon), val = item.substr(colon + 1);
+      if (key == "aa")
+        out.push_back({0, SameText(val, "SMAA") ? kAaSmaa : SameText(val, "FXAA") ? kAaFxaa : kAaOff, item});
+      else if (key == "up" || key == "msaa" || key == "fu" || key == "su" || key == "fc" || key == "fm")
+        out.push_back({key == "up" ? 1 : key == "msaa" ? 2 : key == "fu" ? 3 : key == "su" ? 4 : key == "fc" ? 5 : 6,
+                       std::atoi(val.c_str()), item});
+    }
+    return out;
+  }();
+  return phases;
+}
+std::atomic<int32_t> g_bench_aa{-1}, g_bench_up{-1}, g_bench_msaa{-1}, g_bench_fused{-1};  // (kind 3 "fu")
+std::atomic<int32_t> g_bench_smaa_fused{-1};  // (kind 4 "su")
+std::atomic<int32_t> g_bench_fxaa_copy{-1}, g_bench_fsr_masked{-1};  // (kind 5 "fc", 6 "fm")
+std::atomic<int32_t> g_bench_phase{-1};
+void ApplyBenchPhase(int32_t index) {
+  const std::vector<BenchPhase> &phases = BenchPhases();
+  if (phases.empty())
+    return;
+  const BenchPhase &p = phases[size_t(index) % phases.size()];
+  g_bench_aa.store(p.kind == 0 ? p.value : -1, std::memory_order_relaxed);
+  g_bench_up.store(p.kind == 1 ? p.value : -1, std::memory_order_relaxed);
+  g_bench_msaa.store(p.kind == 2 ? p.value : -1, std::memory_order_relaxed);
+  g_bench_fused.store(p.kind == 3 ? p.value : -1, std::memory_order_relaxed);
+  g_bench_smaa_fused.store(p.kind == 4 ? p.value : -1, std::memory_order_relaxed);
+  g_bench_fxaa_copy.store(p.kind == 5 ? p.value : -1, std::memory_order_relaxed);
+  g_bench_fsr_masked.store(p.kind == 6 ? p.value : -1, std::memory_order_relaxed);
+  g_bench_phase.store(int32_t(size_t(index) % phases.size()), std::memory_order_relaxed);
+}
+}  // namespace
+
+void BenchCycleOnReport() {
+  static uint64_t reports = 0;
+  if (BenchPhases().empty())
+    return;
+  ++reports;
+  const uint64_t per = uint64_t(REXCVAR_GET(renut_diag_bench_cycle_reports));
+  ApplyBenchPhase(int32_t((reports / per) % BenchPhases().size()));
+}
+std::string BenchCyclePhase() {
+  const int32_t p = g_bench_phase.load(std::memory_order_relaxed);
+  if (BenchPhases().empty())
+    return {};
+  return BenchPhases()[size_t(p < 0 ? 0 : p)].name;
+}
+
+int32_t AaMode() {
+  if (const int32_t b = g_bench_aa.load(std::memory_order_relaxed); b >= 0) [[unlikely]]
+    return b;  // renut_diag_bench_cycle
+  const int32_t m = g_aa_mode.load(std::memory_order_relaxed);
+  return m >= 0 ? m : AaModeNow(ConsoleModeDocked());
+}
+bool FxaaOn() { return AaMode() == kAaFxaa; }
+bool FxaaFusedOn() {
+  if (UpscaleFilter() != 0)
+    return false;  // (the bilinear upscale only)
+  const int32_t b = g_bench_fused.load(std::memory_order_relaxed);  // renut_diag_bench_cycle "fu:N"
+  return b >= 0 ? b != 0 : REXCVAR_GET(renut_fxaa_fused);
+}
+int32_t BenchFxaaCopy() { return g_bench_fxaa_copy.load(std::memory_order_relaxed); }
+bool FsrMaskedOn() {
+  const int32_t b = g_bench_fsr_masked.load(std::memory_order_relaxed);  // renut_diag_bench_cycle "fm:N"
+  return b >= 0 ? b != 0 : REXCVAR_GET(renut_fsr_masked);
+}
+int32_t BenchFsrMasked() { return g_bench_fsr_masked.load(std::memory_order_relaxed); }
+bool SmaaFusedOn() {
+  if (UpscaleFilter() != 0)
+    return false;  // (the bilinear upscale only)
+  const int32_t b = g_bench_smaa_fused.load(std::memory_order_relaxed);  // renut_diag_bench_cycle "su:N"
+  return b >= 0 ? b != 0 : REXCVAR_GET(renut_smaa_fused);
+}
+float FsrSharpnessLinear() { return float(std::exp2(-REXCVAR_GET(renut_fsr_sharpness))); }
+float FsrFlat() { return float(REXCVAR_GET(renut_fsr_flat)); }
+float FxaaThreshold() { return float(REXCVAR_GET(renut_fxaa_threshold)); }
+float FxaaThresholdMin() { return float(REXCVAR_GET(renut_fxaa_threshold_min)); }
+// Unset renut_aa_* keys take SMAA's answer for their mode, so the game menu's rows show the mode in use.
+static void LatchAaKeys() {
+  for (const bool docked : {false, true}) {
+    const char *key = docked ? "renut_aa_docked" : "renut_aa_handheld";
+    if (rex::cvar::GetFlagByName(key).empty())
+      rex::cvar::SetFlagByName(key, SmaaKeyFor(docked) ? "SMAA" : "Off");
+  }
+}
 bool ConsoleModeDocked() {
   const int32_t m = g_mode_docked.load(std::memory_order_relaxed);
   return m >= 0 ? m != 0 : ::renut::gpu::ConsoleDocked();
 }
 bool SmaaOn() {
-  const bool on = ::renut::gpu::PickByMode<bool>(SmaaPerMode(), SmaaPerMode() && ConsoleModeDocked(), REXCVAR_GET(banjo_renut_smaa),
-                                                 REXCVAR_GET(banjo_renut_smaa_handheld), REXCVAR_GET(banjo_renut_smaa_docked));
-  return on && g_ab_off.load(std::memory_order_relaxed) != 19;
+  // pgr4-nx (2026-12-11): from the per-frame anti-aliasing mode (renut_aa_*; SMAA's keys where those are unset)
+  return AaMode() == kAaSmaa && g_ab_off.load(std::memory_order_relaxed) != 19;
 }
 int SmaaQuality() { return REXCVAR_GET(banjo_renut_smaa_quality); }
 double SmaaThreshold() { return REXCVAR_GET(banjo_renut_smaa_threshold); }
@@ -2209,6 +2531,8 @@ uint32_t FurShellPercent() { return uint32_t(REXCVAR_GET(banjo_renut_fur_shells_
 uint32_t PortraitFurShellPercent() { return uint32_t(REXCVAR_GET(banjo_renut_portrait_fur_shells_percent)); }
 uint32_t PortraitMsaaSamples() { return uint32_t(REXCVAR_GET(banjo_renut_portrait_msaa_samples)); }
 uint32_t MsaaLevel() {
+  if (const int32_t b = g_bench_msaa.load(std::memory_order_relaxed); b > 0) [[unlikely]]
+    return ::renut::gpu::MsaaSamples(b);  // renut_diag_bench_cycle
   const bool split = MsaaPerMode();
   return ::renut::gpu::MsaaSamples(::renut::gpu::PickByMode<int32_t>(
       split, split && ConsoleModeDocked(), REXCVAR_GET(msaa_level), REXCVAR_GET(msaa_level_handheld),
@@ -2372,7 +2696,11 @@ void CountSmaa() {
 int32_t RenderHeightHandheld() { return REXCVAR_GET(banjo_renut_render_height_handheld); }
 int32_t RenderHeightDocked() { return REXCVAR_GET(banjo_renut_render_height_docked); }
 int32_t DisplayHeightDocked() { return REXCVAR_GET(banjo_renut_display_height_docked); }
-int UpscaleFilter() { return REXCVAR_GET(banjo_renut_upscale_filter); }
+int UpscaleFilter() {
+  if (const int32_t b = g_bench_up.load(std::memory_order_relaxed); b >= 0) [[unlikely]]
+    return b;  // renut_diag_bench_cycle
+  return REXCVAR_GET(banjo_renut_upscale_filter);
+}
 bool HostMipsOn() {
   static const bool on = REXCVAR_GET(banjo_renut_host_mips);
   return on;
@@ -2470,14 +2798,7 @@ void CountExactCheck(uint64_t bytes, bool stale, bool repeat_in_frame) {
   }
 }
 
-void CountCards(uint64_t bytes, bool clean) {
-  if (clean) {
-    Bump(g_cards_clean, 1);
-    Bump(g_cards_clean_bytes, bytes);
-  } else {
-    Bump(g_cards_dirty, 1);
-  }
-}
+// (CountCards: inline in the header since 2026-12-09)
 
 void CountCardsMissed(uint64_t) { Bump(g_cards_missed, 1); }
 
@@ -2984,27 +3305,76 @@ uint32_t PrebuildWorkers(uint32_t renut_count) {
 #endif
 }
 
-void StartLongLivedThread(void (*fn)(), size_t stack_bytes) {
+// Port 680 (prototype-nx, 2026-12-07; the Switch): the fallback was a std::thread, whose creation fails the same way on
+// the Switch and throws std::system_error, which nothing catches: the process ended (pthread_create's ENOMEM for 64 KB
+// stacks). With the key: pthread_create tried again a few times (a failure seen once, transient), then libnx's
+// threadCreate at the caller's priority, then (audit) the old std::thread for an essential thread, nothing for one the
+// caller calls optional. false: pthread_create once, then a std::thread, as before.
+REXCVAR_DEFINE_BOOL(renut_thread_start_fallback, true, "Renut",
+                    "Port 680 (prototype-nx; Switch): a helper thread that pthread_create cannot make is retried "
+                    "(5 times, 20 ms apart), then made with libnx's threadCreate, then a std::thread as before (an optional "
+                    "thread: given up and logged). false: a std::thread after one failure, as before")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
+bool StartLongLivedThread(void (*fn)(), size_t stack_bytes, bool optional) {
 #if REX_PLATFORM_SWITCH
-  pthread_attr_t attr;
-  pthread_attr_init(&attr);
-  pthread_attr_setstacksize(&attr, stack_bytes);
-  pthread_t thread;
-  const int error = pthread_create(
-      &thread, &attr, [](void *arg) -> void * {
-        reinterpret_cast<void (*)()>(arg)();
-        return nullptr;
-      },
-      reinterpret_cast<void *>(fn));
-  pthread_attr_destroy(&attr);
-  if (error) {
+  const bool retry = REXCVAR_GET(renut_thread_start_fallback);
+  int error = 0;
+  for (int attempt = 0; attempt < (retry ? 5 : 1); ++attempt) {
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, stack_bytes);
+    pthread_t thread;
+    error = pthread_create(
+        &thread, &attr, [](void *arg) -> void * {
+          reinterpret_cast<void (*)()>(arg)();
+          return nullptr;
+        },
+        reinterpret_cast<void *>(fn));
+    pthread_attr_destroy(&attr);
+    if (!error) {
+      if (attempt)
+        REXLOG_WARN("[renut] thread creation took {} attempts ({} KB stack)", attempt + 1, stack_bytes >> 10);
+      return true;
+    }
+    if (!retry)
+      break;
+    svcSleepThread(20'000'000ull);
+  }
+  if (!retry) {
     REXLOG_ERROR("[renut] thread creation failed ({}), {} KB stack: running it as a std::thread", error,
                  stack_bytes >> 10);
     new std::thread(fn);
+    return true;
   }
+  s32 priority = 0x2C;
+  svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
+  auto *thread = new ::Thread{};
+  const size_t stack = (std::max<size_t>(stack_bytes, 64u << 10) + 0xFFF) & ~size_t(0xFFF);
+  Result rc = threadCreate(thread, [](void *arg) { reinterpret_cast<void (*)()>(arg)(); },
+                           reinterpret_cast<void *>(fn), nullptr, stack, priority, -2);
+  if (R_SUCCEEDED(rc))
+    rc = threadStart(thread);
+  if (R_SUCCEEDED(rc)) {
+    REXLOG_WARN("[renut] thread creation: pthread_create failed ({}) 5 times, started through threadCreate", error);
+    return true;
+  }
+  delete thread;
+  // Independent audit: an essential thread (the render thread, the submit worker: every caller today, none passes
+  // `optional`) that is simply missing leaves the game hanging with nothing in the log but this line, where the old
+  // path ended the process at the throw. Only a caller that says its thread is optional goes on without it.
+  REXLOG_ERROR("[renut] thread creation failed (pthread {}, threadCreate 0x{:X}), {} KB stack: {}", error, u32(rc),
+               stack_bytes >> 10, optional ? "going on without it" : "running it as a std::thread, as before");
+  if (!optional) {
+    new std::thread(fn);
+    return true;
+  }
+  return false;
 #else
   (void)stack_bytes;
+  (void)optional;
   new std::thread(fn);  // never joined or destroyed (a joinable std::thread destroyed at exit would terminate)
+  return true;
 #endif
 }
 
@@ -3069,6 +3439,8 @@ void BeforeDeviceCreated() {
   g_draw_switches.v[kDsWorkload] = 0;  // pgr4-nx (A/B 555): its table answer asked again from the latched flag
   renut::gpu::native::g_touch_compare = REXCVAR_GET(banjo_renut_touch_compare);  // banjo-nx (2026-10-26)
   renut::gpu::native::g_tags_apart = REXCVAR_GET(banjo_renut_tags_apart);
+  renut::gpu::native::SyncSetterHot();  // pgr4-nx (2026-12-11, A/B 610): the setter line's copies
+  LatchAaKeys();  // pgr4-nx (2026-12-11): renut_aa_* shown as SMAA's keys say where unset
   LoadTagsNarrowMap();  // ssasr-nx (941eac99, N18; port 388)
   // The two rules outside the enhancement table (no master switch), stated once.
   REXLOG_INFO("[renut] banjo_renut_exact_streams {}; banjo_renut_keep_gpu_written {}{}; banjo_renut_memory_policy {}{}",

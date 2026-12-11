@@ -655,6 +655,11 @@ namespace plume {
         void copyTexture(const RenderTexture *dstTexture, const RenderTexture *srcTexture) override;
         void resolveTexture(const RenderTexture *dstTexture, const RenderTexture *srcTexture) override;
         void resolveTextureRegion(const RenderTexture *dstTexture, uint32_t dstX, uint32_t dstY, const RenderTexture *srcTexture, const RenderRect *srcRect, RenderResolveMode resolveMode) override;
+        // pgr4-nx (2026-12-11): the 2D engine's scaled blit of src's (0, 0, srcW, srcH) onto dst's (0, 0, dstW, dstH),
+        // filtered linearly or by the nearest texel (Deko3DBlitScaled).
+        void blitScaled(const RenderTexture *dst, const RenderTexture *src, uint32_t srcW, uint32_t srcH, uint32_t dstW, uint32_t dstH, bool linear);
+        // pgr4-nx (2026-12-11): resolveTexture into one layer of dst (Deko3DResolveLayer).
+        void resolveTextureLayer(const RenderTexture *dst, uint32_t layer, const RenderTexture *src);
         void buildBottomLevelAS(const RenderAccelerationStructure *dstAccelerationStructure, RenderBufferReference scratchBuffer, const RenderBottomLevelASBuildInfo &buildInfo) override;
         void buildTopLevelAS(const RenderAccelerationStructure *dstAccelerationStructure, RenderBufferReference scratchBuffer, RenderBufferReference instancesBuffer, const RenderTopLevelASBuildInfo &buildInfo) override;
         void discardTexture(const RenderTexture *texture) override;
@@ -848,6 +853,11 @@ namespace plume {
         };
         std::vector<CachedBlock> targetCache;
         uint64_t targetCacheBytes = 0;
+        // Port 699 (Street12-NX; Deko3DTargetPeakSizes; heapMutex): the largest set of dedicated targets alive at once
+        std::vector<uint32_t> targetPeak;
+        uint64_t targetPeakBytes = 0;
+        bool targetPeakNew = false;
+        void preloadTargets(std::vector<uint32_t> sizes, uint64_t maxBytes);
         // blur-nx (2026-11-18, for 1 % lows, every port; Deko3DSetImageSpareChunk): a thread that makes the image heap's
         // next shared chunk ahead, so a texture that finds no room takes a ready chunk instead of making a 32 MB block
         // where it is (20-38 ms on Blur's console, 4-5 times a race, on the thread creating the texture with heapMutex
@@ -1189,10 +1199,21 @@ namespace plume {
     // texture words are those of its last run (default true); and the 64-byte lines of the CPU copy of the shared
     // constants (Deko3DSetSharedWords) the renderer changed (bit i = line i).
     void Deko3DSetTextureSkip(bool on);
+    // pgr4-nx (2026-12-10, core 3's host threads; A/B 602): bindTextures asks for each newly bound texture's object (its
+    // epochs, which the marking writes) as soon as its handle is known (the stage sets it at each command run).
+    void Deko3DSetMarkPrefetch(bool on);
+    // pgr4-nx (2026-12-11, the upscale, renut's banjo_renut_upscale_filter 4): Deko3DCommandList::blitScaled on 'cmd'.
+    void Deko3DBlitScaled(RenderCommandList *cmd, const RenderTexture *dst, const RenderTexture *src, uint32_t srcW, uint32_t srcH,
+                          uint32_t dstW, uint32_t dstH, bool linear);
+    // pgr4-nx (2026-12-11, MSAA resolves): Deko3DCommandList::resolveTextureLayer on 'cmd': a whole resolve of src into
+    // one layer of dst (a cube face), as resolveTexture into layer 0.
+    void Deko3DResolveLayer(RenderCommandList *cmd, const RenderTexture *dst, uint32_t layer, const RenderTexture *src);
     void Deko3DSharedLinesWritten(RenderCommandList *commandList, uint32_t lines);
     // katamari-nx (2026-10-30): fragment-stage textures bound by descriptor slot (sampler 0), bindings first.., for a
     // host pipeline whose shader declares them bound (tools/deko3d_glsl.py: host shaders' multisampled textures,
     // dk_ms_b<k>); the stage's tracked handles are forgotten, so the next pipeline with bound textures binds its own.
+    // pgr4-nx (2026-12-11): a slot's bits 20 up are its sampler's descriptor slot (0: the linear clamp one, as before):
+    // the utility shaders tools/deko3d_host_shader.py --bound makes bound (dk_b0..dk_b2) take their push's sampler.
     bool Deko3DBindFragmentTextures(RenderCommandList *commandList, uint32_t first, const uint32_t *slots, uint32_t count);
     bool Deko3DPushUniformSlow(RenderCommandList *commandList, uint64_t address, uint32_t uboSize, uint32_t offset,
                                const void *data, uint32_t size);
@@ -1315,6 +1336,15 @@ namespace plume {
     // fable2-nx (2026-11-17): retired images reused by new textures of the same layout, up to this many MB kept (0: off).
     void Deko3DSetImagePoolMb(uint32_t mb);
     uint64_t Deko3DReleaseEmptyImageChunks();
+    // Port 699 (Street12-NX v0.91.0, 2026-12-05; GPL-3.0): the match start's stutter (~30 dedicated target blocks made in its first
+    // frames, 20-80 ms each on the console, on the render thread with the image heap's lock held). Deko3DTrackTargetPeak(true)
+    // notes the largest set of dedicated targets alive at once (off: nothing is noted); Deko3DTargetPeakSizes gives its sizes
+    // when it grew since the last call (the application keeps them); Deko3DPreloadTargetBlocks makes those blocks ahead on a
+    // background thread at the next start, into the target block cache (its cap, and at most maxBytes; none while the heap's
+    // room is short), so a first match takes them as later ones did. False: no device yet (the sizes are kept).
+    void Deko3DTrackTargetPeak(bool on);
+    bool Deko3DTargetPeakSizes(std::vector<uint32_t> &sizes, uint64_t &bytes);
+    bool Deko3DPreloadTargetBlocks(std::vector<uint32_t> &sizes, uint64_t maxBytes);
     // sasrt-nx (2026-11-11, the stutter hunt: a dynamic-resolution step made ~33 dedicated blocks in one frame, ~2.5 ms
     // each, and destroyed the old ones two frames later): an emptied dedicated target's block stays, up to this many
     // MB in all, for the next target of its size or up to an eighth smaller; given back with the empty image chunks

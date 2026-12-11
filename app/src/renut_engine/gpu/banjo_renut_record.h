@@ -111,6 +111,12 @@ extern EmitCursor g_emit;
 }
 constexpr uint16_t kEmitOpD3PushUniform = 34, kEmitOpD3SharedLines = 38, kEmitOpD3BindFetchData = 41,
                    kEmitOpD3PushUniformRaw = 51;  // (static_assert in banjo_renut_record.cpp)
+// pgr4-nx (2026-12-09, A/B 588): the draws' and the stream and index binds' commands (the recorder's kDraw,
+// kDrawIndexed, kSetIndexBuffer, kSetVertexBuffers; static_assert in banjo_renut_record.cpp).
+constexpr uint16_t kEmitOpDraw = 4, kEmitOpDrawIndexed = 5, kEmitOpSetPipeline = 6, kEmitOpSetIndexBuffer = 15,
+                   kEmitOpSetVertexBuffers = 16;
+// The recorder's banjo_deko3d_command_stage_verify (its draws then carry the shared words' hash first: the calls).
+extern bool g_record_verify;
 
 #if defined(PLUME_DEKO3D)
 // The proxy (null until the first Wrap that returns it): the wrappers' test, inline.
@@ -155,6 +161,9 @@ void BindMemExport(const plume::RenderBuffer *buffer);
 void FlushL2();
 void DiscardNextDraw();
 void InvalidateZcull();  // port 426
+void BlitScaled(const plume::RenderTexture *dst, const plume::RenderTexture *src, uint32_t src_w, uint32_t src_h,
+                uint32_t dst_w, uint32_t dst_h, bool linear);  // pgr4-nx (2026-12-11)
+void ResolveLayer(const plume::RenderTexture *dst, uint32_t layer, const plume::RenderTexture *src);  // pgr4-nx
 void SetSampleMask(uint32_t mask);
 void SetNextPrimitive(uint32_t primitive);
 void BufferWait(uint32_t invalidate, bool countsAsBufferWait);
@@ -174,7 +183,43 @@ void ReportCounter(const plume::RenderQueryPool *pool, uint32_t index, uint32_t 
   return p + 24;
 }
 [[gnu::always_inline]] inline void PushUniformRawEnd() { EmitDone(); }
+// pgr4-nx (2026-12-09, A/B 588): the recorder's drawInstanced, drawIndexedInstanced, setIndexBuffer and a one-stream
+// setVertexBuffers, inline (their payloads as its Put and PutArray lay them out: 8-byte steps).
+[[gnu::always_inline]] inline void Draw(uint32_t vertices, uint32_t instances, uint32_t first, uint32_t first_instance) {
+  uint8_t *const p = EmitInline(kEmitOpDraw, 16);
+  const uint32_t w[4] = {vertices, instances, first, first_instance};
+  std::memcpy(p, w, 16);
+  EmitDone();
+}
+[[gnu::always_inline]] inline void DrawIndexed(uint32_t count, uint32_t instances, uint32_t first, int32_t base,
+                                               uint32_t first_instance) {
+  uint8_t *const p = EmitInline(kEmitOpDrawIndexed, 20);
+  const uint32_t w[6] = {count, instances, first, uint32_t(base), first_instance, 0u};
+  std::memcpy(p, w, 24);
+  EmitDone();
+}
+[[gnu::always_inline]] inline void SetPipeline(const plume::RenderPipeline *pipeline) {
+  std::memcpy(EmitInline(kEmitOpSetPipeline, 8), &pipeline, 8);
+  EmitDone();
+}
+[[gnu::always_inline]] inline void SetIndexBuffer(const plume::RenderIndexBufferView &view) {
+  static_assert(sizeof(plume::RenderIndexBufferView) == 24);
+  std::memcpy(EmitInline(kEmitOpSetIndexBuffer, 24), &view, 24);
+  EmitDone();
+}
+[[gnu::always_inline]] inline void SetVertexBuffer(uint32_t start, const plume::RenderVertexBufferView &view,
+                                                   const plume::RenderInputSlot &slot) {
+  static_assert(sizeof(plume::RenderVertexBufferView) == 24 && sizeof(plume::RenderInputSlot) == 12);
+  uint8_t *const p = EmitInline(kEmitOpSetVertexBuffers, 16 + 24 + 16);  // VbHead, a view, a slot
+  const uint32_t head[4] = {start, 1u, 1u, 0u};
+  std::memcpy(p, head, 16);
+  std::memcpy(p + 16, &view, 24);
+  std::memcpy(p + 40, &slot, 12);
+  EmitDone();
+}
 }  // namespace detail
+// pgr4-nx (A/B 588): whether 'cmd' takes detail's inline draws and binds (the proxy, without the stage's verify).
+[[gnu::always_inline]] inline bool InlineOps(plume::RenderCommandList *cmd) { return cmd == g_proxy && !g_record_verify; }
 
 // plume's deko3d calls that take a command list, recorded when 'cmd' is the proxy (the bool ones then answer true: no
 // caller reads the answer). Render thread.
@@ -257,6 +302,24 @@ inline void DiscardNextDraw(plume::RenderCommandList *cmd) {
 }
 // Port 426 (Theft4-NX): a plume call that takes the command list goes through here, so with the command stage on it is
 // recorded for the stage (calling plume on the proxy casts the recorder to a deko3d list: Theft4-NX's U31 crash).
+// pgr4-nx (2026-12-11): plume::Deko3DBlitScaled on the list or through the stage (e163 called plume directly with the
+// proxy: the game closed at the race's first upscale with banjo_renut_upscale_filter 4).
+inline void BlitScaled(plume::RenderCommandList *cmd, const plume::RenderTexture *dst, const plume::RenderTexture *src,
+                       uint32_t src_w, uint32_t src_h, uint32_t dst_w, uint32_t dst_h, bool linear) {
+  if (cmd == g_proxy)
+    detail::BlitScaled(dst, src, src_w, src_h, dst_w, dst_h, linear);
+  else
+    plume::Deko3DBlitScaled(cmd, dst, src, src_w, src_h, dst_w, dst_h, linear);
+}
+// pgr4-nx (2026-12-11, MSAA resolves): plume::Deko3DResolveLayer (a whole resolve into one layer of dst) on the list or
+// through the stage.
+inline void ResolveLayer(plume::RenderCommandList *cmd, const plume::RenderTexture *dst, uint32_t layer,
+                         const plume::RenderTexture *src) {
+  if (cmd == g_proxy)
+    detail::ResolveLayer(dst, layer, src);
+  else
+    plume::Deko3DResolveLayer(cmd, dst, layer, src);
+}
 inline void InvalidateZcull(plume::RenderCommandList *cmd) {
   if (cmd == g_proxy)
     detail::InvalidateZcull();
@@ -297,5 +360,9 @@ inline void ReportCounter(plume::RenderCommandList *cmd, const plume::RenderQuer
     plume::Deko3DReportCounter(cmd, pool, index, counter);
 }
 #endif  // PLUME_DEKO3D
+
+// pgr4-nx (2026-12-10, core 3's host threads): the deko3d command stage's kernel thread handle (0: none, or not the
+// Switch), for the A/B halves' stage thread a frame (banjo_renut_tuning.cpp).
+uint32_t StageThreadHandle();
 
 }  // namespace banjo::renut_gpu::record

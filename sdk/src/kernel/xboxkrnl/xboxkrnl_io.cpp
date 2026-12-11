@@ -31,6 +31,10 @@
 #include <rex/memory.h>
 #include <rex/hook.h>
 #include <rex/types.h>
+
+#if REX_PLATFORM_SWITCH
+extern "C" void RexBootMark(const char* stage);  // prototype-nx: ui/windowed_app_main_switch.cpp (boot.txt)
+#endif
 #include <rex/system/info/file.h>
 #include <rex/system/kernel_state.h>
 #include <rex/system/thread_state.h>  // pgr3-nx (2026-12-02): pgr3_io_async_trace's guest stack
@@ -94,6 +98,8 @@ REXCVAR_DEFINE_BOOL(pgr3_io_async_trace, false, "Filesystem",
                     "pgr3-nx (diagnostic): logs the first 64 overlapped reads of 64 KB or more (the file, the event, "
                     "the status block, the thread and the guest callers)")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
+REXCVAR_DECLARE(bool, xam_task_handle_exact);  // port 725 (xam_task.cpp)
 
 namespace rex::kernel::xboxkrnl {
 using namespace rex::system;
@@ -732,6 +738,17 @@ u32 NtCreateFile_entry(mapped_u32 handle_out, u32 desired_access,
   }
 
   *handle_out = handle;
+#if REX_PLATFORM_SWITCH
+  // prototype-nx (2026-11-28, the console's black screen): the first 40 opens and their status in boot.txt
+  // (ui/windowed_app_main_switch.cpp RexBootMark), readable when the log is not.
+  {
+    static std::atomic<int> marked{0};
+    if (marked.fetch_add(1, std::memory_order_relaxed) < 40) {
+      const std::string line = fmt::format("open '{}' -> {:#x}", target_path, uint32_t(result));
+      RexBootMark(line.c_str());
+    }
+  }
+#endif
   if (XFAILED(result)) {
     // Port 396 (Fable 2 NX, 2026-11-24): what was asked, and whether the folder resolved (action 3: not there).
     REXKRNL_IMPORT_FAIL("NtCreateFile", "path='{}' -> {:#x} (access {:#x}, disposition {}, options {:#x}, action {})",
@@ -1404,6 +1421,19 @@ u32 IoCreateDevice_entry(u32 device_struct, u32 r4, u32 r5, u32 r6, u32 r7, mapp
 }
 
 u32 IoDismountVolumeByFileHandle_entry(u32 handle) {
+  // Port 725 (upstream ReXGlue v0.14.0, its 18aca74): the handle is checked (no object: invalid handle; not a
+  // file: a type mismatch); the mounts hold no cached copy of a volume to write back. With xam_task_handle_exact.
+  static const bool exact = REXCVAR_GET(xam_task_handle_exact);
+  if (exact) {
+    auto object = REX_KERNEL_OBJECTS()->LookupObject<rex::system::XObject>(handle);
+    if (!object) {
+      return X_STATUS_INVALID_HANDLE;
+    }
+    if (object->type() != rex::system::XObject::Type::File) {
+      return X_STATUS_OBJECT_TYPE_MISMATCH;
+    }
+    return X_STATUS_SUCCESS;
+  }
   REXKRNL_WARN("IoDismountVolumeByFileHandle({:#x}) - stub", (uint32_t)handle);
   return X_STATUS_SUCCESS;
 }

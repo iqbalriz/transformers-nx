@@ -25,8 +25,10 @@ enum MenuText : int {
   T_BRIGHTNESS, H_BRIGHTNESS,
   // transformers-nx (2026-12-11, the user: "Keep it"): transformers_crowd_density
   T_CROWD, H_CROWD,
-  // transformers-nx (2026-12-11, the user: "Yes, port it"): LSFG frame generation (lsfg_present.cpp)
-  T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL,
+  // pgr4-nx (2026-12-11): each mode's anti-aliasing (Off / SMAA / FXAA) and the upscale (Bilinear / FSR Full / FSR Lite)
+  T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE,
+  // pgr4-nx (2026-12-11, the user: blacklight_reswitch's LSFG "another option in the user menu"): frame generation
+  T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL,
   kMenuTextCount
 };
 
@@ -51,7 +53,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Menu colour", "Menu font",
         "Background opacity",
         "The game's language. System follows the console's language; a language the game does not have shows English.",
-        "30 fps keeps a steady pace. 60 fps lets the game go faster where it can (uneven on busy tracks). Off: no cap.",
+        "30 fps keeps a steady pace. 60 fps lets the game go faster where it can (uneven on busy tracks). Off: no cap. 35-55: caps in between (on the 60 Hz screen they pace a little less evenly).",
         "The size of the 3D image in handheld mode while handheld dynamic resolution is off. Lower is faster; the HUD "
         "and text stay sharp.",
         "The size of the 3D image on the TV while docked dynamic resolution is off. Lower is faster; the HUD and text "
@@ -93,11 +95,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Crowd density",
         "Pedestrians in the streets, in percent of the game's own number (100 %: as on the Xbox 360). Fewer: a little less work for the CPU. Applied to new pedestrians at once.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "Handheld anti-aliasing",
+        "Docked anti-aliasing",
+        "Upscaling",
+        "Edge smoothing on the 3D image in handheld mode. SMAA: the smoothest. FXAA: cheaper, a little softer. Off: the game's own picture.",
+        "Edge smoothing on the 3D image on the TV. SMAA: the smoothest. FXAA: cheaper, a little softer. Off: the game's own picture.",
+        "How the 3D image is scaled to the screen when it is drawn below 720p (handheld) or 1080p (TV). Nearest: the cheapest, blocky. Bilinear: cheap and smooth. FSR Full: AMD's edge-aware upscale and sharpening, the sharpest, costs the most GPU time. FSR Lite: the same upscale without the sharpening, cheaper.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Frame generation (LSFG)",
-        "One made-up frame between each two real ones: twice the frames on screen. 30 x2: the game held at 30 real fps (60 shown); 25 x2: 25 (50 shown); 20 x2: 20 (40 shown). Needs the shader cache the installer makes from your own Lossless.dll. Fast motion and the HUD can show artifacts; paused while this menu is open. Off: as on the Xbox 360.",
         "LSFG quality",
-        "The network that makes the generated frames. Performance: the light one, less GPU work. Quality: the full one, a cleaner picture in motion, more GPU work.",
+        "One generated frame between every two real ones (Lossless Scaling's network, see LSFG quality): twice the frames on screen, the game held at 30, 25 or 20 real frames a second (60, 50 or 40 on screen; 25 x2 and 20 x2 pace a little less evenly on the 60 Hz screen). Needs the shader cache made from your own Lossless.dll. Paused while this menu is open. Off: real frames only. Works only with the frame cap at 40 fps or more (or Off).",
+        "The network that makes the generated frames. Performance: the light one, less GPU work. Quality: the full one, a cleaner picture in motion, more GPU work. Changes at once.",
         "Performance",
         "Quality",
     },
@@ -109,7 +118,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Opacité du fond",
         "La langue du jeu. Système suit la langue de la console ; une langue absente du jeu s'affiche en anglais.",
         "30 i/s garde un rythme régulier. 60 i/s laisse le jeu aller plus vite quand il le peut (irrégulier sur les "
-        "circuits chargés). Désactivé : aucune limite.",
+        "circuits chargés). Désactivé : aucune limite. 35-55 : des limites intermédiaires (un peu moins régulières sur l'écran à 60 Hz).",
         "La taille de l'image 3D en mode portable quand la résolution portable dynamique est désactivée. Plus bas est "
         "plus rapide ; l'interface et le texte restent nets.",
         "La taille de l'image 3D sur la TV quand la résolution TV dynamique est désactivée. Plus bas est plus rapide "
@@ -154,11 +163,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Densité de la foule",
         "Piétons dans les rues, en pourcentage du nombre prévu par le jeu (100 % : comme sur Xbox 360). Moins : un peu moins de travail pour le processeur. S'applique aussitôt aux nouveaux piétons.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "Anticrénelage (portable)",
+        "Anticrénelage (TV)",
+        "Mise à l'échelle",
+        "Lissage des contours de l'image 3D en mode portable. SMAA : le plus lisse. FXAA : moins coûteux, un peu plus doux. Désactivé : l'image d'origine du jeu.",
+        "Lissage des contours de l'image 3D sur la TV. SMAA : le plus lisse. FXAA : moins coûteux, un peu plus doux. Désactivé : l'image d'origine du jeu.",
+        "Comment l'image 3D est agrandie à l'écran quand elle est rendue sous 720p (portable) ou 1080p (TV). Plus proche : le moins coûteux, pixelisé. Bilinéaire : peu coûteux et lisse. FSR Full : l'agrandissement et l'accentuation d'AMD, le plus net, coûte le plus de temps GPU. FSR Lite : le même agrandissement sans l'accentuation, moins coûteux.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Génération d'images (LSFG)",
-        "Une image calculée entre deux images réelles : deux fois plus d'images à l'écran. 30 x2 : le jeu tenu à 30 images/s réelles (60 affichées) ; 25 x2 : 25 (50 affichées) ; 20 x2 : 20 (40 affichées). Nécessite le cache de shaders que l'installateur crée à partir de votre propre Lossless.dll. Les mouvements rapides et l'interface peuvent montrer des défauts ; en pause tant que ce menu est ouvert. Désactivé : comme sur Xbox 360.",
         "Qualité LSFG",
-        "Le réseau qui crée les images générées. Performance : le léger, moins de travail GPU. Qualité : le complet, une image plus nette en mouvement, plus de travail GPU.",
+        "Une image générée entre chaque paire d'images réelles (le réseau de Lossless Scaling, voir Qualité LSFG) : deux fois plus d'images à l'écran, le jeu tenu à 30, 25 ou 20 images réelles par seconde (60, 50 ou 40 à l'écran ; 25 x2 et 20 x2 un peu moins réguliers sur l'écran à 60 Hz). Nécessite le cache de shaders créé à partir de votre propre Lossless.dll. En pause tant que ce menu est ouvert. Désactivé : images réelles uniquement. Ne fonctionne qu'avec une limite d'images à 40 i/s ou plus (ou désactivée).",
+        "Le réseau qui crée les images générées. Performance : le léger, moins de travail GPU. Qualité : le complet, une image plus nette en mouvement, plus de travail GPU. S'applique immédiatement.",
         "Performance",
         "Qualité",
     },
@@ -171,7 +187,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Die Sprache des Spiels. System folgt der Sprache der Konsole; eine Sprache, die das Spiel nicht hat, wird "
         "auf Englisch angezeigt.",
         "30 fps hält ein gleichmäßiges Tempo. 60 fps lässt das Spiel schneller laufen, wo es kann (ungleichmäßig auf "
-        "vollen Strecken). Aus: keine Begrenzung.",
+        "vollen Strecken). Aus: keine Begrenzung. 35-55: Grenzen dazwischen (auf dem 60-Hz-Bildschirm etwas ungleichmäßiger).",
         "Die Größe des 3D-Bildes im Handheld-Modus, wenn die dynamische Handheld-Auflösung aus ist. Niedriger ist "
         "schneller; HUD und Text bleiben scharf.",
         "Die Größe des 3D-Bildes am Fernseher, wenn die dynamische TV-Auflösung aus ist. Niedriger ist schneller; HUD "
@@ -216,11 +232,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Menschendichte",
         "Fußgänger auf den Straßen, in Prozent der Anzahl des Spiels (100 %: wie auf der Xbox 360). Weniger: etwas weniger Arbeit für die CPU. Gilt sofort für neue Fußgänger.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "Kantenglättung (Handheld)",
+        "Kantenglättung (TV)",
+        "Hochskalierung",
+        "Kantenglättung des 3D-Bilds im Handheld-Modus. SMAA: am glattesten. FXAA: günstiger, etwas weicher. Aus: das Originalbild des Spiels.",
+        "Kantenglättung des 3D-Bilds am Fernseher. SMAA: am glattesten. FXAA: günstiger, etwas weicher. Aus: das Originalbild des Spiels.",
+        "Wie das 3D-Bild auf den Bildschirm skaliert wird, wenn es unter 720p (Handheld) oder 1080p (TV) gerendert wird. Nächster Nachbar: am günstigsten, pixelig. Bilinear: günstig und weich. FSR Full: AMDs kantenbewusste Hochskalierung mit Schärfung, am schärfsten, kostet die meiste GPU-Zeit. FSR Lite: dieselbe Hochskalierung ohne Schärfung, günstiger.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Bildgenerierung (LSFG)",
-        "Ein berechnetes Bild zwischen je zwei echten: doppelt so viele Bilder auf dem Bildschirm. 30 x2: das Spiel bei 30 echten Bildern/s gehalten (60 angezeigt); 25 x2: 25 (50 angezeigt); 20 x2: 20 (40 angezeigt). Braucht den Shader-Cache, den das Installationsprogramm aus deiner eigenen Lossless.dll erstellt. Schnelle Bewegungen und die Anzeige können Fehler zeigen; pausiert, solange dieses Menü offen ist. Aus: wie auf der Xbox 360.",
         "LSFG-Qualität",
-        "Das Netz, das die generierten Bilder erzeugt. Leistung: das leichte, weniger GPU-Arbeit. Qualität: das volle, ein saubereres Bild in Bewegung, mehr GPU-Arbeit.",
+        "Ein generiertes Bild zwischen je zwei echten (das Netz von Lossless Scaling, siehe LSFG-Qualität): doppelt so viele Bilder auf dem Bildschirm, das Spiel bei 30, 25 oder 20 echten Bildern pro Sekunde gehalten (60, 50 oder 40 auf dem Bildschirm; 25 x2 und 20 x2 laufen auf dem 60-Hz-Bildschirm etwas ungleichmäßiger). Benötigt den Shader-Cache aus deiner eigenen Lossless.dll. Pausiert, solange dieses Menü offen ist. Aus: nur echte Bilder. Wirkt nur mit einer Bildratenbegrenzung ab 40 fps (oder Aus).",
+        "Das Netz, das die generierten Bilder erzeugt. Leistung: das leichte, weniger GPU-Arbeit. Qualität: das volle, ein saubereres Bild in Bewegung, mehr GPU-Arbeit. Wirkt sofort.",
         "Leistung",
         "Qualität",
     },
@@ -233,7 +256,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "La lingua del gioco. Sistema segue la lingua della console; una lingua che il gioco non ha viene mostrata in "
         "inglese.",
         "30 fps mantiene un ritmo costante. 60 fps lascia il gioco andare più veloce dove può (irregolare sui circuiti "
-        "affollati). No: nessun limite.",
+        "affollati). No: nessun limite. 35-55: limiti intermedi (un po' meno regolari sullo schermo a 60 Hz).",
         "La dimensione dell'immagine 3D in modalità portatile quando la risoluzione portatile dinamica è disattivata. "
         "Più bassa è più veloce; HUD e testo restano nitidi.",
         "La dimensione dell'immagine 3D sulla TV quando la risoluzione TV dinamica è disattivata. Più bassa è più "
@@ -278,11 +301,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Densità della folla",
         "Pedoni per le strade, in percentuale del numero previsto dal gioco (100%: come su Xbox 360). Meno: un po' meno lavoro per la CPU. Si applica subito ai nuovi pedoni.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
-        "Generazione fotogrammi (LSFG)",
-        "Un fotogramma calcolato tra due reali: il doppio dei fotogrammi sullo schermo. 30 x2: il gioco tenuto a 30 fps reali (60 mostrati); 25 x2: 25 (50 mostrati); 20 x2: 20 (40 mostrati). Richiede la cache degli shader che l'installer crea dal tuo Lossless.dll. I movimenti rapidi e l'interfaccia possono mostrare difetti; in pausa mentre questo menu è aperto. Disattivato: come su Xbox 360.",
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "Anti-aliasing (portatile)",
+        "Anti-aliasing (TV)",
+        "Ridimensionamento",
+        "Smussatura dei bordi dell'immagine 3D in modalità portatile. SMAA: la più morbida. FXAA: più leggero, un po' più sfocato. Disattivato: l'immagine originale del gioco.",
+        "Smussatura dei bordi dell'immagine 3D sulla TV. SMAA: la più morbida. FXAA: più leggero, un po' più sfocato. Disattivato: l'immagine originale del gioco.",
+        "Come l'immagine 3D viene ingrandita sullo schermo quando è disegnata sotto i 720p (portatile) o i 1080p (TV). Più vicino: il più leggero, a blocchi. Bilineare: leggero e morbido. FSR Full: l'ingrandimento con nitidezza di AMD, il più nitido, costa più tempo GPU. FSR Lite: lo stesso ingrandimento senza nitidezza, più leggero.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Generazione di fotogrammi (LSFG)",
         "Qualità LSFG",
-        "La rete che crea i fotogrammi generati. Prestazioni: quella leggera, meno lavoro per la GPU. Qualità: quella completa, immagine più pulita in movimento, più lavoro per la GPU.",
+        "Un fotogramma generato tra ogni coppia di fotogrammi reali (la rete di Lossless Scaling, vedi Qualità LSFG): il doppio dei fotogrammi a schermo, il gioco tenuto a 30, 25 o 20 fotogrammi reali al secondo (60, 50 o 40 a schermo; 25 x2 e 20 x2 un po' meno regolari sullo schermo a 60 Hz). Richiede la cache degli shader creata dal tuo Lossless.dll. In pausa mentre questo menu è aperto. Disattivato: solo fotogrammi reali. Funziona solo con il limite di fotogrammi a 40 fps o più (o disattivato).",
+        "La rete che crea i fotogrammi generati. Prestazioni: quella leggera, meno lavoro della GPU. Qualità: quella completa, un'immagine più pulita in movimento, più lavoro della GPU. Si applica subito.",
         "Prestazioni",
         "Qualità",
     },
@@ -295,7 +325,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "El idioma del juego. Sistema sigue el idioma de la consola; un idioma que el juego no tiene se muestra en "
         "inglés.",
         "30 fps mantiene un ritmo estable. 60 fps deja que el juego vaya más rápido donde puede (irregular en "
-        "circuitos concurridos). No: sin límite.",
+        "circuitos concurridos). No: sin límite. 35-55: límites intermedios (algo menos regulares en la pantalla de 60 Hz).",
         "El tamaño de la imagen 3D en modo portátil cuando la resolución portátil dinámica está desactivada. Más bajo "
         "es más rápido; el HUD y el texto siguen nítidos.",
         "El tamaño de la imagen 3D en la TV cuando la resolución TV dinámica está desactivada. Más bajo es más "
@@ -339,11 +369,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Densidad de peatones",
         "Peatones en las calles, en porcentaje del número del juego (100 %: como en Xbox 360). Menos: algo menos de trabajo para la CPU. Se aplica al instante a los nuevos peatones.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "Antialiasing (portátil)",
+        "Antialiasing (TV)",
+        "Escalado",
+        "Suavizado de bordes de la imagen 3D en modo portátil. SMAA: el más suave. FXAA: más barato, algo más blando. Desactivado: la imagen original del juego.",
+        "Suavizado de bordes de la imagen 3D en la TV. SMAA: el más suave. FXAA: más barato, algo más blando. Desactivado: la imagen original del juego.",
+        "Cómo se amplía la imagen 3D a la pantalla cuando se dibuja por debajo de 720p (portátil) o 1080p (TV). Más cercano: el más barato, pixelado. Bilineal: barato y suave. FSR Full: el escalado con nitidez de AMD, el más nítido, cuesta más tiempo de GPU. FSR Lite: el mismo escalado sin la nitidez, más barato.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Generación de fotogramas (LSFG)",
-        "Un fotograma calculado entre cada dos reales: el doble de fotogramas en pantalla. 30 x2: el juego a 30 fps reales (60 en pantalla); 25 x2: 25 (50 en pantalla); 20 x2: 20 (40 en pantalla). Necesita la caché de shaders que el instalador crea con tu propio Lossless.dll. Los movimientos rápidos y la interfaz pueden mostrar defectos; en pausa mientras este menú está abierto. Desactivado: como en Xbox 360.",
         "Calidad de LSFG",
-        "La red que crea los fotogramas generados. Rendimiento: la ligera, menos trabajo de GPU. Calidad: la completa, imagen más limpia en movimiento, más trabajo de GPU.",
+        "Un fotograma generado entre cada dos reales (la red de Lossless Scaling, ver Calidad de LSFG): el doble de fotogramas en pantalla, el juego fijado a 30, 25 o 20 fotogramas reales por segundo (60, 50 o 40 en pantalla; 25 x2 y 20 x2 algo menos regulares en la pantalla de 60 Hz). Necesita la caché de shaders creada con tu propio Lossless.dll. En pausa mientras este menú está abierto. Desactivado: solo fotogramas reales. Solo funciona con el límite de fotogramas en 40 fps o más (o desactivado).",
+        "La red que crea los fotogramas generados. Rendimiento: la ligera, menos trabajo de GPU. Calidad: la completa, una imagen más limpia en movimiento, más trabajo de GPU. Se aplica al momento.",
         "Rendimiento",
         "Calidad",
     },
@@ -355,7 +392,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Krycie tła",
         "Język gry. System podąża za językiem konsoli; język, którego gra nie ma, wyświetla się po angielsku.",
         "30 kl./s utrzymuje równe tempo. 60 kl./s pozwala grze działać szybciej, gdy może (nierówno na zatłoczonych "
-        "trasach). Wył.: bez limitu.",
+        "trasach). Wył.: bez limitu. 35-55: limity pośrednie (na ekranie 60 Hz nieco mniej równe).",
         "Rozmiar obrazu 3D w trybie przenośnym, gdy dynamiczna rozdzielczość przenośna jest wyłączona. Niższy jest "
         "szybszy; HUD i tekst pozostają ostre.",
         "Rozmiar obrazu 3D na telewizorze, gdy dynamiczna rozdzielczość TV jest wyłączona. Niższy jest szybszy; HUD i "
@@ -399,11 +436,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Gęstość tłumu",
         "Przechodnie na ulicach, w procentach liczby przewidzianej przez grę (100%: jak na Xbox 360). Mniej: nieco mniej pracy dla procesora. Działa od razu dla nowych przechodniów.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "Wygładzanie krawędzi (przenośny)",
+        "Wygładzanie krawędzi (TV)",
+        "Skalowanie",
+        "Wygładzanie krawędzi obrazu 3D w trybie przenośnym. SMAA: najgładsze. FXAA: tańsze, nieco bardziej miękkie. Wyłączone: oryginalny obraz gry.",
+        "Wygładzanie krawędzi obrazu 3D na telewizorze. SMAA: najgładsze. FXAA: tańsze, nieco bardziej miękkie. Wyłączone: oryginalny obraz gry.",
+        "Jak obraz 3D jest powiększany na ekran, gdy jest rysowany poniżej 720p (przenośny) lub 1080p (TV). Najbliższy sąsiad: najtańsze, kanciaste. Dwuliniowe: tanie i gładkie. FSR Full: skalowanie z wyostrzaniem od AMD, najostrzejsze, kosztuje najwięcej czasu GPU. FSR Lite: to samo skalowanie bez wyostrzania, tańsze.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Generowanie klatek (LSFG)",
-        "Jedna obliczona klatka między każdymi dwiema prawdziwymi: dwa razy więcej klatek na ekranie. 30 x2: gra utrzymana na 30 prawdziwych kl./s (60 na ekranie); 25 x2: 25 (50 na ekranie); 20 x2: 20 (40 na ekranie). Wymaga pamięci podręcznej shaderów, którą instalator tworzy z twojego własnego Lossless.dll. Szybki ruch i interfejs mogą pokazywać błędy; wstrzymane, gdy to menu jest otwarte. Wyłączone: jak na Xbox 360.",
         "Jakość LSFG",
-        "Sieć tworząca wygenerowane klatki. Wydajność: lekka, mniej pracy GPU. Jakość: pełna, czystszy obraz w ruchu, więcej pracy GPU.",
+        "Jedna wygenerowana klatka między każdymi dwiema prawdziwymi (sieć Lossless Scaling, zob. Jakość LSFG): dwa razy więcej klatek na ekranie, gra utrzymywana na 30, 25 lub 20 prawdziwych klatkach na sekundę (60, 50 lub 40 na ekranie; 25 x2 i 20 x2 nieco mniej równo na ekranie 60 Hz). Wymaga pamięci podręcznej shaderów utworzonej z twojego własnego pliku Lossless.dll. Wstrzymane, gdy to menu jest otwarte. Wył.: tylko prawdziwe klatki. Działa tylko z limitem klatek 40 kl./s lub więcej (albo wyłączonym).",
+        "Sieć tworząca wygenerowane klatki. Wydajność: lekka, mniej pracy GPU. Jakość: pełna, czystszy obraz w ruchu, więcej pracy GPU. Działa od razu.",
         "Wydajność",
         "Jakość",
     },
@@ -415,7 +459,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Непрозрачность фона",
         "Язык игры. «Система» следует языку консоли; язык, которого нет в игре, отображается на английском.",
         "30 к/с держит ровный темп. 60 к/с позволяет игре идти быстрее, где получается (неровно на загруженных "
-        "трассах). Выкл.: без ограничения.",
+        "трассах). Выкл.: без ограничения. 35-55: промежуточные ограничения (на экране 60 Гц чуть менее ровно).",
         "Размер 3D-изображения в портативном режиме, когда динамическое разрешение (портативный) выключено. Ниже — "
         "быстрее; интерфейс и текст остаются чёткими.",
         "Размер 3D-изображения на телевизоре, когда динамическое разрешение (ТВ) выключено. Ниже — быстрее; интерфейс "
@@ -459,11 +503,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Плотность толпы",
         "Пешеходы на улицах, в процентах от числа, заданного игрой (100 %: как на Xbox 360). Меньше: чуть меньше работы для процессора. Сразу действует на новых пешеходов.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "Сглаживание (портативный)",
+        "Сглаживание (ТВ)",
+        "Масштабирование",
+        "Сглаживание краёв 3D-изображения в портативном режиме. SMAA: самое гладкое. FXAA: дешевле, чуть мягче. Выкл.: исходная картинка игры.",
+        "Сглаживание краёв 3D-изображения на телевизоре. SMAA: самое гладкое. FXAA: дешевле, чуть мягче. Выкл.: исходная картинка игры.",
+        "Как 3D-изображение растягивается на экран, когда оно рисуется ниже 720p (портативный) или 1080p (ТВ). Ближайший сосед: самое дешёвое, пиксельное. Билинейное: дешёвое и гладкое. FSR Full: масштабирование с повышением резкости от AMD, самое чёткое, требует больше всего времени GPU. FSR Lite: то же масштабирование без повышения резкости, дешевле.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Генерация кадров (LSFG)",
-        "Один вычисленный кадр между каждыми двумя настоящими: вдвое больше кадров на экране. 30 x2: игра держится на 30 настоящих кадрах/с (60 на экране); 25 x2: 25 (50 на экране); 20 x2: 20 (40 на экране). Нужен кэш шейдеров, который установщик делает из вашего собственного Lossless.dll. При быстром движении и в интерфейсе возможны артефакты; на паузе, пока это меню открыто. Выкл.: как на Xbox 360.",
         "Качество LSFG",
-        "Сеть, создающая сгенерированные кадры. Производительность: лёгкая, меньше работы GPU. Качество: полная, более чистая картинка в движении, больше работы GPU.",
+        "Один сгенерированный кадр между каждыми двумя настоящими (сеть Lossless Scaling, см. Качество LSFG): вдвое больше кадров на экране, игра держится на 30, 25 или 20 настоящих кадрах в секунду (60, 50 или 40 на экране; 25 x2 и 20 x2 на экране 60 Гц идут чуть менее ровно). Нужен кэш шейдеров, созданный из вашего собственного Lossless.dll. Приостанавливается, пока открыто это меню. Выкл.: только настоящие кадры. Работает только при ограничении кадров от 40 к/с (или выключенном).",
+        "Сеть, которая создаёт сгенерированные кадры. Производительность: лёгкая, меньше работы GPU. Качество: полная, более чистая картинка в движении, больше работы GPU. Применяется сразу.",
         "Производительность",
         "Качество",
     },
@@ -475,7 +526,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Opacidade do fundo",
         "O idioma do jogo. Sistema segue o idioma do console; um idioma que o jogo não tem aparece em inglês.",
         "30 fps mantém um ritmo estável. 60 fps deixa o jogo ir mais rápido onde puder (irregular em pistas cheias). "
-        "Não: sem limite.",
+        "Não: sem limite. 35-55: limites intermédios (um pouco menos regulares no ecrã de 60 Hz).",
         "O tamanho da imagem 3D no modo portátil quando a resolução portátil dinâmica está desligada. Menor é mais "
         "rápido; o HUD e o texto continuam nítidos.",
         "O tamanho da imagem 3D na TV quando a resolução TV dinâmica está desligada. Menor é mais rápido; o HUD e o "
@@ -520,11 +571,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Densidade da multidão",
         "Pedestres nas ruas, em porcentagem do número do jogo (100%: como no Xbox 360). Menos: um pouco menos de trabalho para a CPU. Aplicado na hora aos novos pedestres.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
-        "Geração de quadros (LSFG)",
-        "Um quadro calculado entre cada dois reais: o dobro de quadros na tela. 30 x2: o jogo mantido em 30 fps reais (60 na tela); 25 x2: 25 (50 na tela); 20 x2: 20 (40 na tela). Precisa do cache de shaders que o instalador cria a partir do seu próprio Lossless.dll. Movimentos rápidos e a interface podem mostrar defeitos; pausado enquanto este menu está aberto. Desligado: como no Xbox 360.",
-        "Qualidade do LSFG",
-        "A rede que cria os quadros gerados. Desempenho: a leve, menos trabalho da GPU. Qualidade: a completa, imagem mais limpa em movimento, mais trabalho da GPU.",
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "Anti-aliasing (portátil)",
+        "Anti-aliasing (TV)",
+        "Ampliação",
+        "Suavização das arestas da imagem 3D no modo portátil. SMAA: a mais suave. FXAA: mais leve, um pouco mais suave. Desligado: a imagem original do jogo.",
+        "Suavização das arestas da imagem 3D na TV. SMAA: a mais suave. FXAA: mais leve, um pouco mais suave. Desligado: a imagem original do jogo.",
+        "Como a imagem 3D é ampliada para o ecrã quando é desenhada abaixo de 720p (portátil) ou 1080p (TV). Mais próximo: a mais leve, pixelizada. Bilinear: leve e suave. FSR Full: a ampliação com nitidez da AMD, a mais nítida, custa mais tempo de GPU. FSR Lite: a mesma ampliação sem a nitidez, mais leve.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Geração de fotogramas (LSFG)",
+        "Qualidade LSFG",
+        "Um fotograma gerado entre cada dois reais (a rede do Lossless Scaling, ver Qualidade LSFG): o dobro dos fotogramas no ecrã, o jogo mantido a 30, 25 ou 20 fotogramas reais por segundo (60, 50 ou 40 no ecrã; 25 x2 e 20 x2 um pouco menos regulares no ecrã de 60 Hz). Precisa da cache de shaders criada a partir do seu próprio Lossless.dll. Em pausa enquanto este menu está aberto. Desligado: só fotogramas reais. Só funciona com o limite de fotogramas a 40 fps ou mais (ou desligado).",
+        "A rede que cria os fotogramas gerados. Desempenho: a leve, menos trabalho da GPU. Qualidade: a completa, uma imagem mais limpa em movimento, mais trabalho da GPU. Aplica-se de imediato.",
         "Desempenho",
         "Qualidade",
     },
@@ -535,7 +593,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "メニューのフォント",
         "背景の不透明度",
         "ゲームの言語。「システム」は本体の言語に従います。ゲームにない言語は英語で表示されます。",
-        "30fpsは安定したペースを保ちます。60fpsは可能な場面でより速く動きます（混雑したコースでは不安定）。オフ：上限なし。",
+        "30fpsは安定したペースを保ちます。60fpsは可能な場面でより速く動きます（混雑したコースでは不安定）。オフ：上限なし。35～55：中間の上限（60 Hzの画面ではやや不均一）。",
         "携帯モードの動的解像度がオフのときの、携帯モードでの3D画像のサイズ。低いほど速くなります。HUDと文字は鮮明なままです。",
         "TVモードの動的解像度がオフのときの、TVでの3D画像のサイズ。低いほど速くなります。HUDと文字は1080pで描画されます。",
         "コントローラーの振動。",
@@ -573,11 +631,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "通行人の密度",
         "街の通行人の数を、ゲーム本来の数に対する割合で指定します（100%：Xbox 360と同じ）。少ないほどCPUの負荷がわずかに減ります。新しく現れる通行人にすぐ適用されます。",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
-        "フレーム生成 (LSFG)",
-        "実際のフレーム2枚の間に計算したフレームを1枚入れ、画面のフレーム数を2倍にします。30 x2：ゲームは実30fps（表示60）；25 x2：25（表示50）；20 x2：20（表示40）。インストーラーがご自身のLossless.dllから作るシェーダーキャッシュが必要です。速い動きやHUDに乱れが出ることがあります。このメニューを開いている間は停止します。オフ：Xbox 360と同じ。",
-        "LSFGの品質",
-        "生成フレームを作るネットワーク。パフォーマンス：軽い方で、GPUの負荷が少ない。品質：完全な方で、動きの中の画像がきれいですが、GPUの負荷が増えます。",
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "アンチエイリアス（携帯モード）",
+        "アンチエイリアス（TVモード）",
+        "アップスケーリング",
+        "携帯モードで3D映像の輪郭を滑らかにします。SMAA：最も滑らか。FXAA：より軽く、やや柔らかい。オフ：ゲーム本来の映像。",
+        "TVモードで3D映像の輪郭を滑らかにします。SMAA：最も滑らか。FXAA：より軽く、やや柔らかい。オフ：ゲーム本来の映像。",
+        "3D映像が720p（携帯モード）または1080p（TVモード）未満で描画されるときに画面へ拡大する方法。ニアレストネイバー：最も軽いが、ドットが目立つ。バイリニア：軽く、滑らか。FSR Full：AMDの輪郭を考慮した拡大とシャープ化。最もくっきりしますが、GPU時間を最も多く使います。FSR Lite：シャープ化なしの同じ拡大。より軽量です。",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "フレーム生成（LSFG）",
+        "LSFG品質",
+        "実フレーム2枚ごとの間に生成フレームを1枚挟みます（Lossless Scalingのネットワーク。LSFG品質を参照）。画面のフレームは2倍になり、ゲームは毎秒30、25、20の実フレームに保たれます（画面では60、50、40。25 x2と20 x2は60 Hzの画面ではやや不均一）。ご自身のLossless.dllから作ったシェーダーキャッシュが必要です。このメニューを開いている間は一時停止します。オフ：実フレームのみ。フレームレート上限が40fps以上（またはオフ）のときだけ働きます。",
+        "生成フレームを作るネットワーク。パフォーマンス：軽量でGPU負荷が少ない。品質：フル版で動きの中の映像がよりきれいですが、GPU負荷が増えます。すぐに反映されます。",
         "パフォーマンス",
         "品質",
     },
@@ -588,7 +653,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "배경 불투명도",
         "게임 언어. '시스템'은 본체 언어를 따릅니다. 게임에 없는 언어는 영어로 표시됩니다.",
         "30fps는 일정한 속도를 유지합니다. 60fps는 가능한 곳에서 더 빠르게 실행됩니다(혼잡한 코스에서는 고르지 않음). "
-        "끔: 제한 없음.",
+        "끔: 제한 없음. 35~55: 중간 제한(60Hz 화면에서는 조금 덜 고릅니다).",
         "휴대 모드 동적 해상도가 꺼져 있을 때 휴대 모드의 3D 화면 크기. 낮을수록 빠릅니다. HUD와 글자는 선명하게 유지됩니다.",
         "TV 모드 동적 해상도가 꺼져 있을 때 TV의 3D 화면 크기. 낮을수록 빠릅니다. HUD와 글자는 1080p로 그려집니다.",
         "컨트롤러 진동.",
@@ -626,11 +691,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "행인 밀도",
         "거리의 행인 수를 게임 원래 수에 대한 비율로 정합니다(100%: Xbox 360과 동일). 적을수록 CPU 부담이 조금 줄어듭니다. 새로 나타나는 행인에게 바로 적용됩니다.",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "안티앨리어싱 (휴대 모드)",
+        "안티앨리어싱 (TV 모드)",
+        "업스케일링",
+        "휴대 모드에서 3D 화면의 가장자리를 부드럽게 합니다. SMAA: 가장 부드러움. FXAA: 더 가볍고 조금 더 흐림. 끄기: 게임 본래의 화면.",
+        "TV 모드에서 3D 화면의 가장자리를 부드럽게 합니다. SMAA: 가장 부드러움. FXAA: 더 가볍고 조금 더 흐림. 끄기: 게임 본래의 화면.",
+        "3D 화면이 720p(휴대 모드) 또는 1080p(TV 모드)보다 낮게 그려질 때 화면에 맞게 키우는 방법. 최근접 이웃: 가장 가볍지만 각짐. 바이리니어: 가볍고 부드러움. FSR Full: AMD의 가장자리 인식 업스케일과 선명화로 가장 선명하며 GPU 시간이 가장 많이 듭니다. FSR Lite: 선명화 없이 같은 업스케일로 더 가볍습니다.",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "프레임 생성 (LSFG)",
-        "실제 프레임 두 장 사이에 계산한 프레임 한 장을 넣어 화면의 프레임 수를 두 배로 합니다. 30 x2: 게임은 실제 30fps(화면 60); 25 x2: 25(화면 50); 20 x2: 20(화면 40). 설치 프로그램이 본인의 Lossless.dll로 만드는 셰이더 캐시가 필요합니다. 빠른 움직임과 HUD에 잔상이 보일 수 있으며, 이 메뉴가 열려 있는 동안은 멈춥니다. 끔: Xbox 360과 동일.",
         "LSFG 품질",
-        "생성 프레임을 만드는 네트워크. 성능: 가벼운 쪽, GPU 부담이 적음. 품질: 전체 쪽, 움직임 속 화면이 더 깨끗하지만 GPU 부담이 큼.",
+        "실제 프레임 두 장 사이마다 생성된 프레임 한 장을 넣습니다(Lossless Scaling의 네트워크, LSFG 품질 참고). 화면의 프레임이 두 배가 되며 게임은 초당 실제 30, 25, 20프레임으로 유지됩니다(화면에서는 60, 50, 40; 25 x2와 20 x2는 60Hz 화면에서 조금 덜 고릅니다). 본인의 Lossless.dll로 만든 셰이더 캐시가 필요합니다. 이 메뉴가 열려 있는 동안은 일시 정지됩니다. 끔: 실제 프레임만. 프레임 제한이 40fps 이상(또는 끔)일 때만 작동합니다.",
+        "생성 프레임을 만드는 네트워크. 성능: 가벼운 버전으로 GPU 작업이 적습니다. 품질: 전체 버전으로 움직임이 더 깨끗하지만 GPU 작업이 늘어납니다. 바로 적용됩니다.",
         "성능",
         "품질",
     },
@@ -640,7 +712,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Joy-Con 横握", "Joy-Con 横握摇杆", "菜单按键", "菜单颜色", "菜单字体",
         "背景不透明度",
         "游戏语言。“系统”跟随主机语言；游戏没有的语言会显示为英语。",
-        "30 帧保持稳定节奏。60 帧让游戏在能跑快时更快（拥挤的赛道上不均匀）。关：不限制。",
+        "30 帧保持稳定节奏。60 帧让游戏在能跑快时更快（拥挤的赛道上不均匀）。关：不限制。35–55：中间的上限（在 60 Hz 屏幕上稍不均匀）。",
         "掌机模式动态分辨率关闭时，掌机模式下 3D 画面的大小。越低越快；HUD 和文字保持清晰。",
         "电视模式动态分辨率关闭时，电视上 3D 画面的大小。越低越快；HUD 和文字以 1080p 绘制。",
         "手柄震动。",
@@ -676,11 +748,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "行人密度",
         "街上行人的数量，按游戏原有数量的百分比（100%：与 Xbox 360 相同）。越少，CPU 的负担略微减轻。立即应用于新出现的行人。",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
-        "帧生成 (LSFG)",
-        "在每两帧真实画面之间插入一帧计算出的画面：屏幕上的帧数翻倍。30 x2：游戏保持在真实 30 帧（显示 60）；25 x2：25（显示 50）；20 x2：20（显示 40）。需要安装程序用您自己的 Lossless.dll 制作的着色器缓存。快速运动和界面可能出现瑕疵；此菜单打开时暂停。关闭：与 Xbox 360 相同。",
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "抗锯齿（掌机模式）",
+        "抗锯齿（电视模式）",
+        "放大方式",
+        "在掌机模式下平滑3D画面的边缘。SMAA：最平滑。FXAA：开销更低，稍软。关闭：游戏原本的画面。",
+        "在电视模式下平滑3D画面的边缘。SMAA：最平滑。FXAA：开销更低，稍软。关闭：游戏原本的画面。",
+        "当3D画面以低于720p（掌机）或1080p（电视）的分辨率绘制时放大到屏幕的方式。最近邻：开销最低，有锯齿感。双线性：开销低且平滑。FSR Full：AMD的边缘自适应放大与锐化，最清晰，占用最多GPU时间。FSR Lite：同样的放大但不锐化，开销更低。",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "帧生成（LSFG）",
         "LSFG 质量",
-        "生成帧所用的网络。性能：轻量的，GPU 负担更小。质量：完整的，运动中画面更干净，GPU 负担更大。",
+        "每两个真实帧之间插入一个生成帧（Lossless Scaling 的网络，见 LSFG 质量）：屏幕上的帧数翻倍，游戏保持在每秒 30、25 或 20 个真实帧（屏幕上 60、50 或 40；在 60 Hz 屏幕上 25 x2 和 20 x2 稍不均匀）。需要用你自己的 Lossless.dll 制作的着色器缓存。此菜单打开时暂停。关：仅真实帧。仅在帧率上限为 40 帧或以上（或关）时生效。",
+        "生成帧所用的网络。性能：轻量版，GPU 负担更小。质量：完整版，运动画面更干净，GPU 负担更大。立即生效。",
         "性能",
         "质量",
     },
@@ -690,7 +769,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Xbox 按鍵配置", "Joy-Con 橫握", "Joy-Con 橫握搖桿", "選單按鍵", "選單顏色", "選單字型",
         "背景不透明度",
         "遊戲語言。「系統」會跟隨主機語言；遊戲沒有的語言會以英文顯示。",
-        "30 fps 保持穩定節奏。60 fps 讓遊戲在可以時跑得更快（擁擠的賽道上不平均）。關：不限制。",
+        "30 fps 保持穩定節奏。60 fps 讓遊戲在可以時跑得更快（擁擠的賽道上不平均）。關：不限制。35–55：中間的上限（在 60 Hz 螢幕上稍不平均）。",
         "掌上模式動態解析度關閉時，掌上模式下 3D 畫面的大小。越低越快；HUD 和文字保持清晰。",
         "電視模式動態解析度關閉時，電視上 3D 畫面的大小。越低越快；HUD 和文字以 1080p 繪製。",
         "控制器震動。",
@@ -726,11 +805,18 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "行人密度",
         "街上行人的數量，按遊戲原有數量的百分比（100%：與 Xbox 360 相同）。越少，CPU 的負擔略微減輕。立即套用於新出現的行人。",
-        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
-        "幀生成 (LSFG)",
-        "在每兩幀真實畫面之間插入一幀計算出的畫面：螢幕上的幀數加倍。30 x2：遊戲保持在真實 30 幀（顯示 60）；25 x2：25（顯示 50）；20 x2：20（顯示 40）。需要安裝程式用您自己的 Lossless.dll 製作的著色器快取。快速移動和介面可能出現瑕疵；此選單開啟時暫停。關閉：與 Xbox 360 相同。",
+        // pgr4-nx (2026-12-11): T_AA_HANDHELD, T_AA_DOCKED, T_UPSCALE, H_AA_HANDHELD, H_AA_DOCKED, H_UPSCALE
+        "反鋸齒（掌上模式）",
+        "反鋸齒（電視模式）",
+        "放大方式",
+        "在掌上模式下平滑3D畫面的邊緣。SMAA：最平滑。FXAA：開銷更低，稍軟。關閉：遊戲原本的畫面。",
+        "在電視模式下平滑3D畫面的邊緣。SMAA：最平滑。FXAA：開銷更低，稍軟。關閉：遊戲原本的畫面。",
+        "當3D畫面以低於720p（掌上）或1080p（電視）的解析度繪製時放大到螢幕的方式。最近鄰：開銷最低，有鋸齒感。雙線性：開銷低且平滑。FSR Full：AMD的邊緣自適應放大與銳化，最清晰，佔用最多GPU時間。FSR Lite：同樣的放大但不銳化，開銷更低。",
+        // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "幀生成（LSFG）",
         "LSFG 品質",
-        "產生幀所用的網路。效能：輕量的，GPU 負擔較小。品質：完整的，移動中畫面更乾淨，GPU 負擔較大。",
+        "每兩個真實幀之間插入一個生成幀（Lossless Scaling 的網路，見 LSFG 品質）：螢幕上的幀數加倍，遊戲維持在每秒 30、25 或 20 個真實幀（螢幕上 60、50 或 40；在 60 Hz 螢幕上 25 x2 和 20 x2 稍不平均）。需要用你自己的 Lossless.dll 製作的著色器快取。此選單開啟時暫停。關：僅真實幀。僅在幀率上限為 40 fps 或以上（或關）時生效。",
+        "產生生成幀所用的網路。效能：輕量版，GPU 負擔較小。品質：完整版，動態畫面更乾淨，GPU 負擔較大。立即生效。",
         "效能",
         "品質",
     },

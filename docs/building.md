@@ -9,7 +9,7 @@ differ where they name the game (its own manifest, shader finder, tomls). You ne
 Windows; LLVM clang and the Visual Studio Build Tools (CMake and Ninja) for the PC build (`tools/pc_env.bat` names the
 paths); devkitA64, libnx and deko3d from [devkitPro](https://devkitpro.org) for the Switch; Python 3 with `xxhash` and
 `Pillow`. The deko3d host tools (`out/deko3d_tools`: SPIRV-Cross and the PC uam) come from `tools/deko3d_build_tools.sh`.
-After the base changes uam (uam patches 9-12: ports 521, 535, 539 and 551), rebuild the PC uam before rebuilding a port's
+After the base changes uam (uam patches 9-12: ports 521, 535, 539 and 551; 15, packed halves: port 729), rebuild the PC uam before rebuilding a port's
 DKSH cache or running tools/nvir_equiv.py / tools/shader_equiv.py: the script configures `out/deko3d_tools/uam-build`
 with CMake first. A folder holding only a copied `uam.exe` has no build files, so `ninja -C out/deko3d_tools/uam-build
 uam_tool` alone fails there (vivapinata-nx's note, 2026-12-04); once configured, that ninja line rebuilds it. The

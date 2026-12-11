@@ -81,7 +81,9 @@ The work, in order
 1. Code generation and the PC port. Set up the project from the base's structure (CMake, the SDK, tools, the
    post-codegen passes). Take out what belongs to Katamari first: its function addresses and hooks
    (app/src/katamari_keys.cpp and the hook files), app/src/cpu/hot's lists, hand.txt and natives,
-   app/indirect_promotions.txt, pgo/ and pgo-inplace/, its icon, its tomls and their generator
+   app/indirect_promotions.txt, app/indirect_no_cache.txt, app/config/hot_edges.txt and hot_functions.txt (game-code
+   batch 1's lists from Katamari's runs), out/hot_insns.json and out/hot_entries.json, pgo/ and pgo-inplace/, its
+   icon, its tomls and their generator
    (tools/make_katamari_tomls.py, app/katamari_switch*.toml, dist/switch/katamari-nx) and its DLC pack list (stale
    addresses also block copies: see "Stale mentions" in optimising-functions.md). The renderer's D3D natives hold two
    of Katamari's data addresses as well, app/src/renut_engine/gpu/d3d/hooks/resource.cpp `kGameNoLargePagesVa` and
@@ -128,7 +130,8 @@ The work, in order
      real load: N; 0 differences" (the forms this build has; step 7 b's BLUR_NX_R1_ASSUME and j's SSASR_CALL_RELOADS
      change the code generation and are checked again there), and the indirect call census (one line a call site):
      `python tools/indirect_promotions.py --census <every scene's file> --gen app/generated` makes this game's
-     app/indirect_promotions.txt (Katamari's was taken out above; step 6).
+     app/indirect_promotions.txt (Katamari's was taken out above; step 6), and `python tools/indirect_no_cache.py
+     <file> --out app/indirect_no_cache.txt` its polymorphic sites (game-code idea 72).
    - The audio: "[audio] channels with sound" (step 5's stereo check, its first half: which of the six channels the
      game fills).
    - The threading keys (ports 401-404): the script's "Threading keys" line, from the "[census] runtime calls" and
@@ -216,6 +219,29 @@ The work, in order
      console profile.
    Verify each against the generated code before it is on (tools/run_pc_verify.ps1: 0 differences, with the counts showing
    it was reached; a guard build with banjo_hot_poison_dead on shows a wrong liveness claim the guard cannot see).
+   - Game-code batch 1's per-game data (docs/game-code-ideas.md; its ideas are on in the base and read these
+     files, each optional: without one its ideas change nothing). Make each from this game's own runs:
+     - The counted run: a PC run of the scenes this port measures with `--banjo_hot_count=true`, then
+       `python tools/hot_insns.py` (out/hot_insns.json and out/hot_entries.json: ideas 113 and 117) before the next
+       post_codegen, and again after every change to the copies (the counts belong to the copies' block maps).
+     - The indirect calls, refilled: a census (step 1's --banjo_diag_indirect_census) of the build that
+       already has the promotions sees only their misses, so merge, never replace:
+       `python tools/indirect_promotions.py --census <file> --gen app/generated --min-single 90 --merge
+       app/indirect_promotions.txt --out app/indirect_promotions.txt` (ideas 74, 112, 128: every old promotion
+       stays), and `python tools/indirect_no_cache.py <file> --out app/indirect_no_cache.txt` (idea 72: the
+       polymorphic sites without the one-entry cache).
+     - From a console PGO run (the .gcda files in pgo-inplace/, step 9's instrumented build):
+       `python tools/pgo_hot_edges.py pgo-inplace --out app/config/hot_edges.txt` (idea 71: the busy leaves copied
+       into their callers), `python tools/hot_layout.py --make-list-pgo pgo-inplace --out
+       app/config/hot_functions.txt` (idea 67: the generated functions the run entered, together), and
+       `python tools/switch_hot_bulk.py --pgo pgo-inplace --write app/src/cpu/hot/localized_bulk.txt --merge`
+       (ideas 23-25, 121, 139: callers of copies, busy functions still without one). post_codegen reads
+       pgo-inplace/ itself (idea 25's cold copies, idea 95's closure order). Each of these changes the generated
+       code, so the training run a release ships with comes after them (step 9).
+     - After each: the PC verify and poison runs, tools/tests/localize_inlined_cap_test.py, and the Switch build's
+       time (minutes; hours mean members inlined inside members multiplied: game-code-ideas.md's "Bugs").
+       Batch 1's four measured-slower parts stay off (ideas 70, 98, 127, 142: docs/off-by-default.md section 18)
+       unless this game's own console A/B says otherwise.
 7. The not-exact switches, each only after its census on this game's own race (docs/off-by-default.md sections 4, 7 and
    13; rebasing-a-port-prompt.md step 6 has the method in full). Every one is off in the base. The PC build counts what
    each would change while it runs the exact forms (banjo_diag_runtime_census = true: the "[census]" lines every 10 s),
@@ -438,8 +464,9 @@ The work, in order
         0), by an A/B of render-thread ms and fps.
       - Dynamic resolution slow to follow a change of scene: banjo_renut_dynamic_down_s,
         banjo_renut_dynamic_down_to_room and banjo_renut_dynamic_average_weight (port 617; F3NX: 0.5, true, 0.15).
-      - A player build: input_lr_dpad_menus = false, input_lr_zl_ab_lap = false, and input_achievements_zl_zr_right =
-        true when the game has achievements (port 621).
+      - A player build: since port 715 input_lr_dpad_menus and input_lr_zl_ab_lap are false by default (only the game
+        menu's A+B+X+Y+L+R and L+R+ZR's controller applet open anything); input_achievements_zl_zr_right = true when
+        the game has achievements (port 621). A developer's toml sets the first two true for the SDK's windows.
       - A game whose disc dump needs its title update's executable: UserModule::SetXexConverter (port 622) can turn the
         disc's into it at load (F3NX's f3_tu3_convert.cpp is an example; the patch made from the player's own files).
    p. The checks of ports 624-637 (2026-12-09; nier-nx's, NieR). Write each line's numbers and verdict in the table.
@@ -507,7 +534,9 @@ The work, in order
    - In the notes: each kind's size before and after, the decode's cost, and anything the guide's traps (section 8)
      caught.
 9. PGO + LTO for the Switch build only when I say, in the guide's order: the last batch of machine copies, any
-   hand-written natives, the instrumented build, my console session, then the optimised build (building.md). Nothing in
+   hand-written natives, the instrumented build, my console session, then the optimised build (building.md). Step 6's
+   lists made from a PGO run change the code: make them from a first run, then train again for the build that ships.
+   Nothing in
    the tree changes between the training race and the final build; a fix found after training means a new training run.
    That includes BLUR_FPCR_ONE_MODE: the profile is trained with the setting the build ships with. Before a release
    goes on GitHub, remind me of this step (Rules).

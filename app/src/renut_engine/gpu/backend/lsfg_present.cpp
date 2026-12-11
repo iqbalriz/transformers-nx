@@ -1,8 +1,9 @@
-// transformers-nx (2026-12-11, the user: "Yes, port it"): blacklight_reswitch 1.2.0's frame generation (prototype-nx,
-// lemasterxar5, GPL-3.0; its commit 0097fead), with this port's key names (transformers_lsfg_*), its SD folder and its
-// game menu's flag. The dated prototype-nx notes below are that port's history, kept as they were.
+// pgr4-nx (2026-12-11, the user: "please add this" (blacklight_reswitch's LSFG), "this will be another option in the
+// user menu through button combination"): blacklight_reswitch's lsfg_present.cpp (lemasterxar5, GPL-3.0), its
+// keys named renut_lsfg_*, its files under the port's folder, lsfg (the base). Its own notes follow.
 // prototype-nx (2026-12-05): frame generation at Renut's present, over lsfg-deko3d (thirdparty/lsfg-deko3d,
-// GPL-3.0-or-later) with the user's own shader cache prepared on the PC (sdmc:/switch/transformers-nx/lsfg/Cache/...).
+// GPL-3.0-or-later) with the user's own shader cache prepared by the web installer (sdmc:/config/lsfg/Cache/Deko3D/..., shared by
+// every port and emulator: port 732; the port's own lsfg/Cache as the fallback).
 // The generator follows colosia-nx's FrameGen (refs/colosia-nx/.../deko3d/lsfg.cpp, after Cemu-nx 1.3.3's
 // DKFrameGenerator): the history and generated images are its own RGBA8 images; the real picture is blitted from the
 // swap image into the history image of the phase, the chain's dispatches run, and each generated frame is blitted into
@@ -23,6 +24,7 @@
 #include <lsfg/common/error.hpp>
 #include <lsfg/common/image_graph.hpp>
 #include <rex/cvar.h>
+#include <rex/filesystem.h>  // the base: GetExecutableFolder
 #include <rex/logging.h>
 #include <switch.h>
 #include <sys/stat.h>
@@ -50,27 +52,41 @@
 // prototype-nx (2026-12-10, r111, the user: "añade opcion 25 x 2 y 20x2 al framegen"): modes 2 and 3, still one generated
 // frame per real one, the real frames held at 25 / 20 (50 / 40 shown). On the 60 Hz display those images last one or two
 // refreshes (the present thread spaces them evenly in time; the display rounds each to a refresh).
-REXCVAR_DEFINE_INT32(transformers_lsfg_mode, 0, "Transformers/Graphics",
+REXCVAR_DEFINE_INT32(renut_lsfg_mode, 0, "Renut",
                      "Frame generation (LSFG), one generated frame per real one: 1 the real frames held at 30 (60 "
                      "shown), 2 at 25 (50 shown), 3 at 20 (40 shown); 0 off (the default since r111). Renut's menu "
                      "changes it at once")
     .range(0, 3);
-REXCVAR_DEFINE_BOOL(transformers_lsfg_performance, true, "Transformers/Graphics",
+REXCVAR_DEFINE_BOOL(renut_lsfg_performance, true, "Renut",
                     "LSFG's light (performance) network, as colosia-nx runs it");
-REXCVAR_DEFINE_INT32(transformers_lsfg_flow, 4, "Transformers/Graphics",
+REXCVAR_DEFINE_INT32(renut_lsfg_flow, 4, "Renut",
                      "LSFG's flow scale divisor (1, 2 or 4; colosia-nx: 4)")
     .range(1, 4);
-REXCVAR_DEFINE_INT32(transformers_lsfg_dump, 0, "Transformers/Diagnostics",
+REXCVAR_DEFINE_INT32(renut_lsfg_dump, 0, "Renut",
                      "LSFG check: this many dumps (from 2 minutes on, one every 10 s) of the previous real, the generated and the new real "
-                     "picture into sdmc:/switch/transformers-nx/lsfgdump (raw RGBA, w and h first)")
+                     "picture into the port's folder, lsfgdump (raw RGBA, w and h first)")
     .range(0, 10);
-REXCVAR_DEFINE_INT32(transformers_lsfg_max_height, 720, "Transformers/Graphics",
+// Port 732 (the user, 2026-12-11: "me and naga want to make sdmc:config/lsfg/ the default folder so you dont need
+// multiple copies for ports / emus"): the shader cache is read from this folder first (<folder>/Cache/Performance and
+// /Quality, one copy for every port and emulator that runs LSFG), then from the port's own folder (<the NRO's folder>/
+// lsfg/Cache/..., where the installer put it before). "": the port's own folder only.
+// Port 733 (naga's layout, the user's message: "keep the Cache level. Just add Deko3D under it, like Cemu-nx does"):
+// the shared folder holds <folder>/Lossless.dll and <folder>/Cache/Deko3D/{Performance,Quality}; Cemu-nx keeps the
+// Switch 2 shaders in Cache/Drako3D: different code that the loader cannot tell apart, so each in a folder of its own.
+REXCVAR_DEFINE_STRING(renut_lsfg_folder, "sdmc:/config/lsfg", "Renut",
+                      "LSFG's shared folder: its shader cache is read from <folder>/Cache/Deko3D/Performance and /Quality "
+                      "first (one copy for every port and emulator), then from the port's own lsfg/Cache. \"\": the "
+                      "port's own folder only")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_INT32(renut_lsfg_max_height, 720, "Renut",
                      "The generator works at the output size up to this many lines (docked 1080p: 1280x720, blitted)")
     .range(360, 1080);
 
 namespace blur {
-extern std::atomic<bool> g_transformers_game_menu_open;  // game_menu.cpp: Renut's menu open (LSFG pauses)
+extern std::atomic<bool> g_renut_game_menu_open;  // game_menu.cpp: Renut's menu open (LSFG pauses)
 }
+// katamari_keys.cpp: the frame cap in force (frames a second; 0 none; "Game" the game's own interval, PGR4's 30).
+int BlurFrameCapNow();
 
 namespace renut::gpu::lsfg_present {
 namespace {
@@ -87,9 +103,24 @@ constexpr uint64_t kMemoryBudget = 128ull * 1024 * 1024;  // Cemu-nx's
 constexpr uint8_t kHazardRead = 1, kHazardWritten = 2;
 constexpr uint32_t kSlices = 4, kSliceSize = 256 * 1024;  // command memory: one slice per present, fenced
 
-const char *CacheDirectory(bool performance) {
-  return performance ? "sdmc:/switch/transformers-nx/lsfg/Cache/Performance"
-                     : "sdmc:/switch/transformers-nx/lsfg/Cache/Quality";
+// The base (hand-off 6): LSFG's files in the port's own folder, the one its NRO runs from (pgr4-nx had
+// sdmc:/switch/pgr4-nx): <folder>/lsfg/Cache/{Performance,Quality}, which the web installer fills, and
+// <folder>/lsfgdump for renut_lsfg_dump.
+std::string PortFolder() {
+  return rex::filesystem::GetExecutableFolder().generic_string();
+}
+// Port 732: the folders the cache is read from, in order: renut_lsfg_folder's (sdmc:/config/lsfg by default), then
+// the port's own.
+std::vector<std::string> CacheDirectories(bool performance) {
+  const char *mode = performance ? "/Performance" : "/Quality";
+  std::vector<std::string> dirs;
+  std::string shared = REXCVAR_GET(renut_lsfg_folder);
+  while (!shared.empty() && (shared.back() == '/' || shared.back() == '\\'))
+    shared.pop_back();
+  if (!shared.empty())
+    dirs.push_back(shared + "/Cache/Deko3D" + mode);  // port 733: the Switch's (deko3d) shaders, beside Drako3D's
+  dirs.push_back(PortFolder() + "/lsfg/Cache" + mode);
+  return dirs;
 }
 
 [[noreturn]] void Fail(const std::string &why) { throw std::runtime_error(why); }
@@ -171,8 +202,22 @@ class FrameGen {
     config_.flow_numerator = 1;
     config_.flow_denominator = flow >= 3 ? 4u : flow >= 2 ? 2u : 1u;
 
-    if (const auto code = ::lsfg::cache::read(CacheDirectory(performance), cache_); !::lsfg::succeeded(code))
-      Fail("shader cache not readable (" + Name(code) + "): make it with the installer from your own Lossless.dll (lsfg/Cache on the SD)");
+    // Port 732: the shared folder first, then the port's own; the first that reads.
+    auto code = ::lsfg::ErrorCode{};
+    std::string tried;
+    bool read = false;
+    for (const std::string &dir : CacheDirectories(performance)) {
+      code = ::lsfg::cache::read(dir.c_str(), cache_);
+      if (::lsfg::succeeded(code)) {
+        REXLOG_INFO("[lsfg] shader cache from {}", dir);
+        read = true;
+        break;
+      }
+      tried += (tried.empty() ? "" : ", ") + dir;
+    }
+    if (!read)
+      Fail("shader cache not readable (" + Name(code) + "): prepare it from your own Lossless.dll into "
+           "sdmc:/config/lsfg/Cache/Deko3D (the web installer does it; tried " + tried + ")");
     if (const auto code = graph::build(config_, cache_.graph); !::lsfg::succeeded(code))
       Fail("no chain for this configuration (" + Name(code) + ")");
     ::lsfg::cache::describe(cache_.header, cache_.graph);
@@ -477,7 +522,7 @@ struct State {
   uint64_t last_ns = 0;
   double real_ema_ns = 0;
   uint64_t real = 0, shown = 0, report_ns = 0;
-  std::unique_ptr<Block> dump;  // transformers_lsfg_dump
+  std::unique_ptr<Block> dump;  // renut_lsfg_dump
   uint32_t dump_w = 0, dump_h = 0;
   // The display images of the two slots (the swap chain's format and size).
   std::unique_ptr<OwnImage> disp_real[2], disp_gen[2][kMaxGens];
@@ -627,24 +672,33 @@ void EnsurePresentThread(DkDevice dev) {
 
 }  // namespace
 
-// transformers-nx (2026-12-11): the settings (network and flow) the generator could not be made with, 0 none. Set by
-// SubmitFrame, read by Planned: with no generator for these settings (no shader cache on the SD, say) the frames take
-// the usual present instead of the present thread's "real frames only" (Ryujinx emu_lsfgnocache: that path ran the
-// game at 1-35 fps and held frames up to 1.9 s; the usual present 57-60). A change of the menu's network tries again.
+// transformers-nx (2026-12-11, its 267e43dd; kept over the base's at the merge of ports 663-733): when the generator
+// cannot be made for the current settings (no shader cache: the player gave the installer no Lossless.dll), the frame
+// takes the usual present instead of the LSFG path's own image and present thread. Without it the game ran at 1-35 fps
+// with holds up to 1.9 s in Ryujinx with a mode on and no cache (the present thread pacing real frames only). The
+// settings that failed are remembered; a change of network, flow or size tries again.
+namespace {
 std::atomic<uint32_t> g_unavailable_settings{0};
 uint32_t SettingsKey() {
-  return 0x80000000u | (REXCVAR_GET(transformers_lsfg_performance) ? 1u : 0u) |
-         (uint32_t(REXCVAR_GET(transformers_lsfg_flow)) << 1) | (uint32_t(REXCVAR_GET(transformers_lsfg_max_height)) << 8);
+  return 0x80000000u | (REXCVAR_GET(renut_lsfg_performance) ? 1u : 0u) | (uint32_t(REXCVAR_GET(renut_lsfg_flow)) << 1) |
+         (uint32_t(REXCVAR_GET(renut_lsfg_max_height)) << 8);
 }
+}  // namespace
 
 uint32_t Planned(bool, uint32_t swap_images) {
-  const int mode = REXCVAR_GET(transformers_lsfg_mode);
+  const int mode = REXCVAR_GET(renut_lsfg_mode);
   static bool logged = false;
   if (!logged) {
     logged = true;
     REXLOG_INFO("[lsfg] mode {}, {} swap images", mode, swap_images);
   }
-  if (mode <= 0 || blur::g_transformers_game_menu_open.load(std::memory_order_relaxed))
+  if (mode <= 0 || blur::g_renut_game_menu_open.load(std::memory_order_relaxed))
+    return 0;
+  // pgr4-nx (2026-12-11, the user: "Make framegen apply when its turnes on in the settings it will be off by default and
+  // when framerate cap is set to 40fps or above so both conditions must be met"): the frame cap 40 frames a second or
+  // more, or none ("Off": up to the display's 60). "Game" is the game's own 30: no frame generation.
+  const int cap = BlurFrameCapNow();
+  if (cap > 0 && cap < 40)
     return 0;
   if (g_unavailable_settings.load(std::memory_order_relaxed) == SettingsKey())
     return 0;  // transformers-nx: the usual present (no generator for these settings)
@@ -711,14 +765,14 @@ void SubmitFrame(plume::Deko3DSwapChain *swap, const DkImage &real) {
   }
 
   // The generator for this output.
-  const uint32_t max_h = uint32_t(REXCVAR_GET(transformers_lsfg_max_height));
+  const uint32_t max_h = uint32_t(REXCVAR_GET(renut_lsfg_max_height));
   uint32_t gw = ow, gh = oh;
   if (gh > max_h) {
     gw = (ow * max_h / oh) & ~1u;
     gh = max_h;
   }
-  const bool perf = REXCVAR_GET(transformers_lsfg_performance);
-  const uint32_t flow = uint32_t(REXCVAR_GET(transformers_lsfg_flow));
+  const bool perf = REXCVAR_GET(renut_lsfg_performance);
+  const uint32_t flow = uint32_t(REXCVAR_GET(renut_lsfg_flow));
   // The menu's mode at this frame: 1 or 2 generated frames per real one (the menu changes it at once).
   const uint32_t gens_wanted = 1u;  // x2 only (x3 removed 2026-12-08)
   const uint32_t key = (gw << 18) ^ (gh << 4) ^ (perf ? 2u : 0u) ^ (flow << 24) ^ gens_wanted;
@@ -732,7 +786,7 @@ void SubmitFrame(plume::Deko3DSwapChain *swap, const DkImage &real) {
       st.gen = std::make_unique<FrameGen>(dev, gw, gh, flow, perf, gens_wanted);
     } catch (const std::exception &e) {
       st.failed_key = key;
-      g_unavailable_settings.store(SettingsKey(), std::memory_order_relaxed);  // transformers-nx: the usual present next
+      g_unavailable_settings.store(SettingsKey(), std::memory_order_relaxed);  // transformers-nx
       REXLOG_WARN("[lsfg] unavailable: {} (the usual present until the network changes)", e.what());
     }
   }
@@ -766,7 +820,7 @@ void SubmitFrame(plume::Deko3DSwapChain *swap, const DkImage &real) {
     static int dumps_left = -1;
     static uint64_t next_dump_ns = 0;
     if (dumps_left < 0) {
-      dumps_left = REXCVAR_GET(transformers_lsfg_dump);
+      dumps_left = REXCVAR_GET(renut_lsfg_dump);
       next_dump_ns = now + 120000000000ull;  // run96 (user's): every dump fell on the boot screens; the game after 2 min
     }
     if (ready && dumps_left > 0 && now >= next_dump_ns) {
@@ -806,8 +860,9 @@ void SubmitFrame(plume::Deko3DSwapChain *swap, const DkImage &real) {
     const uint32_t index = st.dump_w >> 24;
     st.dump_w &= 0xFFFFFFu;
     armDCacheFlush(st.dump->cpu(), size_t(gw) * gh * 12u);
-    mkdir("sdmc:/switch/transformers-nx/lsfgdump", 0777);
-    const std::string path = "sdmc:/switch/transformers-nx/lsfgdump/d" + std::to_string(index) + ".rgba";
+    const std::string dump_folder = PortFolder() + "/lsfgdump";
+    mkdir(dump_folder.c_str(), 0777);
+    const std::string path = dump_folder + "/d" + std::to_string(index) + ".rgba";
     if (FILE *f = std::fopen(path.c_str(), "wb")) {
       const uint32_t wh[2] = {gw, gh};
       std::fwrite(wh, sizeof(wh), 1, f);
@@ -824,7 +879,7 @@ void SubmitFrame(plume::Deko3DSwapChain *swap, const DkImage &real) {
   job.gens = ready ? std::min(st.gen->GeneratedCount(), kMaxGens) : 0u;
   job.interval_real = 1;
   // r111: modes 2 / 3 hold the real frames at 25 / 20 (40 / 50 ms a pair); mode 1 as before (the refreshes hold 30).
-  const int mode_now = REXCVAR_GET(transformers_lsfg_mode);
+  const int mode_now = REXCVAR_GET(renut_lsfg_mode);
   const double hold_ns = mode_now == 2 ? 1e9 / 25.0 : mode_now == 3 ? 1e9 / 20.0 : 0.0;
   job.hold = hold_ns > 0;
   job.step_ns = std::max(st.real_ema_ns, hold_ns) / double(job.gens + 1);

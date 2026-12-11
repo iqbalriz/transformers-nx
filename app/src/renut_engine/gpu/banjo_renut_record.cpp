@@ -124,9 +124,14 @@ REXCVAR_DECLARE(bool, banjo_cpu_verify);
 extern "C" int RexSwitchSystemCore(void);
 extern "C" bool RexSwitchMoveCurrentThreadToSystemCore(int priority);
 extern "C" unsigned RexSwitchProcessCoreMask(void);  // port 440
+#include "profiler/switch_cpu_profiler.h"  // pgr4-nx (2026-12-10): the stage thread's handle (StageThreadHandle)
 #endif
 
 namespace banjo::renut_gpu::record {
+std::atomic<uint32_t> g_stage_thread_handle{0};  // pgr4-nx (2026-12-10): see StageThreadHandle
+uint32_t StageThreadHandle() {
+  return g_stage_thread_handle.load(std::memory_order_relaxed);
+}
 namespace {
 
 constexpr int kWorkerPriority = 0x2D;          // just below the render thread (0x2C), above the game's threads (0x3B)
@@ -150,6 +155,8 @@ enum Op : uint16_t {
   kD3PushUniformRaw,  // banjo-nx (2026-11-21, item 3): detail::PushUniformRawBegin
   kD3InvalidateZcull,  // port 426 (Theft4-NX U32): the depth restore's Zcull drop (its U31 crashed calling plume on the proxy)
   kD3BindComputeImage,  // ssasr-nx (2026-12-01, the compute scan-out): plume::Deko3DBindComputeImage
+  kD3BlitScaled,  // pgr4-nx (2026-12-11): plume::Deko3DBlitScaled (the upscale's 2D-engine blit, filter 4)
+  kD3ResolveLayer,  // pgr4-nx (2026-12-11): plume::Deko3DResolveLayer (a multisampled resolve into a cube face)
   kOpCount
 };
 
@@ -202,6 +209,33 @@ bool OpCensusOn() {
   static const bool on = REXCVAR_GET(renut_proxy_op_census);
   return on;
 }
+// pgr4-nx (2026-12-10, core 3's host threads; A/B 599): see Play's kPeekLead.
+REXCVAR_DEFINE_BOOL(renut_stage_peek_lead, true, "Renut",
+                    "Renut's deko3d command stage: the stream's line a few hundred bytes past the peek cursor is asked "
+                    "for as the cursor moves on, so the next headers it reads are in. A hint only. In-run A/B 599")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+bool PeekLeadOn() {
+  static const bool on = REXCVAR_GET(renut_stage_peek_lead);
+  return on;
+}
+// pgr4-nx (2026-12-10, core 3's host threads; A/B 602, 603): plume's bindTextures asks for the newly bound textures'
+// objects early (Deko3DSetMarkPrefetch); the peek cursor's lead asks for a second line, further on.
+REXCVAR_DEFINE_BOOL(renut_stage_mark_prefetch, true, "Renut",
+                    "Renut's deko3d command stage: bindTextures asks for each newly bound texture's object as soon as "
+                    "its handle is known (its sampled marks then). A hint only. In-run A/B 602")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(renut_stage_peek_lead_far, true, "Renut",
+                    "Renut's deko3d command stage, with renut_stage_peek_lead: a second stream line, further past the "
+                    "peek cursor, asked for too. A hint only. In-run A/B 603")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+bool MarkPrefetchOn() {
+  static const bool on = REXCVAR_GET(renut_stage_mark_prefetch);
+  return on;
+}
+bool PeekLeadFarOn() {
+  static const bool on = REXCVAR_GET(renut_stage_peek_lead_far);
+  return on;
+}
 std::atomic<uint64_t> g_op_counts[kOpCount] = {};
 constexpr const char *kOpNames[kOpCount] = {
     "Begin", "End", "Barriers", "Dispatch", "Draw", "DrawIndexed", "SetPipeline", "SetComputeLayout", "SetComputePush",
@@ -212,7 +246,8 @@ constexpr const char *kOpNames[kOpCount] = {
     "WriteTimestamp", "BlendConstants", "D3PushUniform", "D3BindUniform", "D3BindStorage", "D3SetSharedWords",
     "D3SharedLines", "D3BindFragTextures", "D3BindMemExport", "D3BindFetchData", "D3FlushL2", "D3DiscardNextDraw",
     "D3SampleMask", "D3NextPrimitive", "D3BufferWait", "D3ReportCounter", "D3ImageTrack", "D3VerifyShared",
-    "StageCall", "D3PushUniformRaw", "D3InvalidateZcull", "D3BindComputeImage"};
+    "StageCall", "D3PushUniformRaw", "D3InvalidateZcull", "D3BindComputeImage", "D3BlitScaled",
+    "D3ResolveLayer"};
 static_assert(sizeof(kOpNames) / sizeof(kOpNames[0]) == kOpCount);
 std::string OpCensusReport() {
   if (!OpCensusOn())
@@ -288,6 +323,7 @@ void Worker() {
                                           : RexSwitchSetCurrentThreadCoresWithSystem(core, 1u << core) &&
                                                 RexSwitchSetCurrentThreadPriorityOk(priority);
     NameHostThread("renut stage");  // port 431 (Theft4-NX's U20)
+    g_stage_thread_handle.store(os::switch_cpu_profiler::CurrentThreadHandle(), std::memory_order_relaxed);  // pgr4-nx
     REXLOG_INFO("[renut] deko3d command stage: thread on {} core {}{} at priority 0x{:X}",
                 system ? "the system" : core >= 0 ? "the fallback (renut_stage_core3_fallback)" : "no", core,
                 moved ? "" : " (NOT accepted)", priority);
@@ -391,6 +427,8 @@ struct BufferWaitHead { uint32_t invalidate, counts; };
 struct ReportHead { const void *pool; uint32_t index, counter; };
 struct VerifyHead { uint64_t hash; uint32_t size, pad; };
 struct CallHead { void (*fn)(const void *); uint64_t serial; uint32_t size, pad; };
+struct BlitHead { const plume::RenderTexture *dst, *src; uint32_t src_w, src_h, dst_w, dst_h, linear, pad; };  // pgr4-nx
+struct LayerResolveHead { const plume::RenderTexture *dst, *src; uint32_t layer, pad; };  // pgr4-nx (2026-12-11)
 // banjo-nx (2026-11-21, item 3): the guest's big-endian words swapped in place (the chunk is the stage's while it plays),
 // and with 'nan_flush' a word whose exponent is all ones zeroed (CopyAndSwapGroup's rule). 'n' a multiple of 16.
 void SwapWordsInPlace(uint8_t *p, uint32_t n, bool nan_flush) {
@@ -472,12 +510,30 @@ void Play(plume::RenderCommandList *cmd, const uint8_t *p, const uint8_t *end) {
   // never faults (past the chunk's end too). 0: none; A/B 188's off half: none.
   static const uint32_t stream_ahead = uint32_t(REXCVAR_GET(banjo_deko3d_command_stage_stream_ahead));
   const uint32_t pf = g_deko3d_stage && g_ab_off.load(std::memory_order_relaxed) != 188 ? stream_ahead : 0u;
+  // pgr4-nx (2026-12-10, core 3's host threads): the op census' switch once a chunk, not at every command: its
+  // static's guard (an acquire load) and the call were 6.4 % of the stage thread on the line, with the census off.
+  const bool op_census = OpCensusOn();
+  // pgr4-nx (2026-12-10, A/B 599): the peek cursor's first load of each command header was the stage thread's most
+  // sampled line (14 % on the line: PeekPrefetch's switch): the stream was just written on the render thread's core.
+  // The line kPeekLead bytes past the peek cursor is asked for as it moves on, so its headers are in by then (a hint).
+  constexpr uint32_t kPeekLead = 384, kPeekLeadFar = 768;
+  const bool peek_lead = ahead_max && PeekLeadOn() && g_ab_off.load(std::memory_order_relaxed) != 599;
+  const bool peek_lead_far = peek_lead && PeekLeadFarOn() && g_ab_off.load(std::memory_order_relaxed) != 603;
+#if defined(PLUME_DEKO3D)
+  // pgr4-nx (2026-12-10, A/B 602): this run's bindTextures (the stage's thread is the only one that plays them).
+  plume::Deko3DSetMarkPrefetch(MarkPrefetchOn() && g_ab_off.load(std::memory_order_relaxed) != 602);
+#endif
   const uint8_t *q = p;  // the peek cursor: the next command not peeked yet
   uint32_t ahead = 0;
   while (p < end) {
     while (ahead < ahead_max && q < end) {
       PeekPrefetch(q);
       q += reinterpret_cast<const Header *>(q)->size;
+      if (peek_lead) {
+        __builtin_prefetch(q + kPeekLead);
+        if (peek_lead_far)  // pgr4-nx (A/B 603)
+          __builtin_prefetch(q + kPeekLeadFar);
+      }
       ++ahead;
     }
     if (ahead)
@@ -489,7 +545,7 @@ void Play(plume::RenderCommandList *cmd, const uint8_t *p, const uint8_t *end) {
     const Header &h = *reinterpret_cast<const Header *>(p);
     const uint8_t *next = p + h.size;
     p += sizeof(Header);
-    if (OpCensusOn() && h.op < kOpCount) [[unlikely]]  // pgr4-nx (2026-12-08, renut_proxy_op_census): the stage's count
+    if (op_census && h.op < kOpCount) [[unlikely]]  // pgr4-nx (2026-12-08, renut_proxy_op_census): the stage's count
       g_op_counts[h.op].store(g_op_counts[h.op].load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
     switch (Op(h.op)) {
     case kBegin: cmd->begin(); break;
@@ -691,6 +747,16 @@ void Play(plume::RenderCommandList *cmd, const uint8_t *p, const uint8_t *end) {
     case kD3FlushL2: plume::Deko3DFlushL2(cmd); break;
     case kD3DiscardNextDraw: plume::Deko3DDiscardNextDraw(cmd); break;
     case kD3InvalidateZcull: plume::Deko3DInvalidateZcull(cmd); break;  // port 426
+    case kD3BlitScaled: {  // pgr4-nx (2026-12-11)
+      const BlitHead &b = At<BlitHead>(p);
+      plume::Deko3DBlitScaled(cmd, b.dst, b.src, b.src_w, b.src_h, b.dst_w, b.dst_h, b.linear != 0);
+      break;
+    }
+    case kD3ResolveLayer: {  // pgr4-nx (2026-12-11)
+      const LayerResolveHead &r = At<LayerResolveHead>(p);
+      plume::Deko3DResolveLayer(cmd, r.dst, r.layer, r.src);
+      break;
+    }
     case kD3SampleMask: plume::Deko3DSetSampleMask(cmd, At<CountHead>(p).count); break;
     case kD3NextPrimitive: plume::Deko3DSetNextPrimitive(cmd, At<CountHead>(p).count); break;
     case kD3BufferWait: {
@@ -1057,6 +1123,14 @@ public:
     Done();
   }
   void D3Ptr(Op op, const void *ptr) { PutPtr(op, ptr); }
+  void D3Blit(const BlitHead &b) {  // pgr4-nx (2026-12-11)
+    Put(Emit(kD3BlitScaled, Size<BlitHead>()), b);
+    Done();
+  }
+  void D3ResolveLayer(const LayerResolveHead &r) {  // pgr4-nx (2026-12-11)
+    Put(Emit(kD3ResolveLayer, Size<LayerResolveHead>()), r);
+    Done();
+  }
   void D3FetchData(uint64_t address, uint32_t size) {
     Put(Emit(kD3BindFetchData, Size<FetchHead>()), FetchHead{address, size, 0});
     Done();
@@ -1127,8 +1201,13 @@ static_assert(sizeof(PushUniformHead) == 24 && sizeof(CountHead) == 4 && sizeof(
 static_assert(kEmitOpD3PushUniform == kD3PushUniform && kEmitOpD3SharedLines == kD3SharedLines &&
               kEmitOpD3BindFetchData == kD3BindFetchData && kEmitOpD3PushUniformRaw == kD3PushUniformRaw);
 static_assert(kEmitChunkPublishCommands == kPublishCommands);
+static_assert(kEmitOpSetPipeline == kSetPipeline && sizeof(Ptr) == 8);  // pgr4-nx (A/B 588)
+static_assert(kEmitOpDraw == kDraw && kEmitOpDrawIndexed == kDrawIndexed && kEmitOpSetIndexBuffer == kSetIndexBuffer &&
+              kEmitOpSetVertexBuffers == kSetVertexBuffers && sizeof(VbHead) == 12 && sizeof(DrawIndexed) == 20 &&
+              sizeof(U32x4) == 16);  // pgr4-nx (A/B 588): banjo_renut_record.h's inline draws and binds
 }  // namespace
 EmitCursor g_emit;  // pgr4-nx (2026-12-09): see banjo_renut_record.h
+bool g_record_verify = false;  // pgr4-nx (A/B 588): g_recorder.verify_, for the inline draws' test
 uint8_t *EmitSlow(uint16_t op, size_t size) {
   g_recorder.HandNow();  // the chunk out, a new one in (Publish(true))
   uint8_t *const p = g_emit.wp;
@@ -1224,6 +1303,7 @@ plume::RenderCommandList *Wrap(plume::RenderCommandList *real) {
         g_deko3d_stage = true;  // before the worker starts (it reads it once)
         g_emit.publish_commands = uint32_t(REXCVAR_GET(banjo_deko3d_command_stage_batch));
         g_recorder.verify_ = REXCVAR_GET(banjo_deko3d_command_stage_verify);
+        g_record_verify = g_recorder.verify_;  // pgr4-nx (A/B 588)
         g_proxy = &g_recorder;
         plume::Deko3DSetImageTrackHook(&ImageTrackHook);
         plume::g_deko3dBeforeDestroyHook = &BeforeDestroyHook;
@@ -1256,6 +1336,13 @@ void BindMemExport(const plume::RenderBuffer *buffer) { g_recorder.D3Ptr(kD3Bind
 void FlushL2() { g_recorder.D3Bare(kD3FlushL2); }
 void DiscardNextDraw() { g_recorder.D3Bare(kD3DiscardNextDraw); }
 void InvalidateZcull() { g_recorder.D3Bare(kD3InvalidateZcull); }  // port 426
+void BlitScaled(const plume::RenderTexture *dst, const plume::RenderTexture *src, uint32_t src_w, uint32_t src_h,
+                uint32_t dst_w, uint32_t dst_h, bool linear) {  // pgr4-nx (2026-12-11)
+  g_recorder.D3Blit(BlitHead{dst, src, src_w, src_h, dst_w, dst_h, linear ? 1u : 0u, 0u});
+}
+void ResolveLayer(const plume::RenderTexture *dst, uint32_t layer, const plume::RenderTexture *src) {  // pgr4-nx
+  g_recorder.D3ResolveLayer(LayerResolveHead{dst, src, layer, 0u});
+}
 void SetSampleMask(uint32_t mask) { g_recorder.D3Word(kD3SampleMask, mask); }
 void SetNextPrimitive(uint32_t primitive) { g_recorder.D3Word(kD3NextPrimitive, primitive); }
 void BufferWait(uint32_t invalidate, bool countsAsBufferWait) { g_recorder.D3BufferWait(invalidate, countsAsBufferWait); }

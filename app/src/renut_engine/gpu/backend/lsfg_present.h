@@ -1,6 +1,3 @@
-// transformers-nx (2026-12-11, the user: "Yes, port it"): blacklight_reswitch 1.2.0's frame generation (prototype-nx,
-// lemasterxar5, GPL-3.0; its commit 0097fead), with this port's key names (transformers_lsfg_*), its SD folder and its
-// game menu's flag. The dated prototype-nx notes below are that port's history, kept as they were.
 #pragma once
 // prototype-nx (2026-12-05, the user: "add LSFG and Renut's menu with an option to turn it off", with colosia-nx's
 // settings: the performance network, flow 1/4): frame generation at the present (lsfg_present.cpp).
@@ -12,7 +9,7 @@ struct Deko3DSwapChain;
 }
 
 namespace renut::gpu::lsfg_present {
-// Render thread, before a present: 1 when this present goes through frame generation (transformers_lsfg_mode on and Renut's
+// Render thread, before a present: 1 when this present goes through frame generation (renut_lsfg_mode on and Renut's
 // menu closed), else 0.
 uint32_t Planned(bool unused, uint32_t swap_images);
 // The present thread has presented since the last Drain (Renut must not acquire a swap image until Drain).
