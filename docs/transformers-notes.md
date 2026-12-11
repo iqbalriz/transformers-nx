@@ -1604,3 +1604,12 @@ The installer does not put it in any package (the manifest does not name it; not
 folders never had it; it sits in the release folder of the repository and the page's site. Not changed in 1.2.0.
 
 Not done: the user's install from the page, the pushes.
+
+**Fixed (the user, 2026-12-11: "Yes, fix it"):** the installer's release/LICENSES.txt is now transformers-nx's: its
+header, the GPL section's list, the source links (reNut's adaptation, uam's patches, the LGPL relink) and the
+game-data paragraph (with lsfg/), plus Ridge Racer 6 Recomp's BSD text. The port's THIRD_PARTY_NOTICES.md had the same
+template leftovers, fixed too: the copyright line (the base's code ChanseyIsTheBest's, this port's Iqbalriz's), the
+installer named as transformers-nx-installer, and the trademark line (Transformers: Hasbro and Activision; the Switch
+icon). app/icon/app.ico (the PC build's icon, the base's) is not described there and was not checked.
+docs/building.md keeps the base's Katamari examples, as it says itself. kanelynch-nx and its installer have the
+same leftovers (not changed here).
