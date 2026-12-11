@@ -23,7 +23,15 @@ alone is on the [releases page](https://github.com/iqbalriz/transformers-nx/rele
   the Xbox 360's own 8 bits, its bloom included. MSAA and SMAA are there, off by default (the Xbox 360 used 2x MSAA;
   `msaa_level = 2` gives it back at a GPU cost).
 - The game menu (hold A+B+X+Y+L+R): language, frame cap, resolution and dynamic resolution for each mode, MSAA and SMAA,
-  brightness, rumble, the button layout, sideways Joy-Cons and the menu's own look.
+  brightness, crowd density, frame generation, rumble, the button layout, sideways Joy-Cons and the menu's own look.
+- **Crowd density** (100 / 75 / 50 / 25 %, default 100 %: as on the Xbox 360): fewer pedestrians in the open world's
+  streets, a little less work for the CPU (40 % gave about 4.5 % more frames on the console).
+- **Frame generation (LSFG)**, off by default: one generated frame between each two real ones, from
+  [blacklight_reswitch](https://github.com/lemasterxar5/blacklight_reswitch)'s LSFG on deko3d. 30 x2 / 25 x2 / 20 x2
+  hold the game at 30, 25 or 20 real frames and show twice that; 25 x2 suits this game's open world (about 25 real
+  and 52 shown on the console). It needs a shader cache made from **your own copy of `Lossless.dll`** (Lossless
+  Scaling): the installer makes it in your browser when you give it the DLL. Fast motion and the HUD can show
+  artifacts; it pauses while the game menu is open.
 - Smaller on the SD card: the movies as H.265 (played by the Switch's video hardware) when the installer re-encodes
   them, and the game's files LZ4-packed. Without the re-encode, the original movies play exactly as the game's own
   decoder shows them.
@@ -44,6 +52,10 @@ See [docs/building.md](docs/building.md) (the base's build, which this port foll
   tools it carries ([docs/ultimate-fixes.md](docs/ultimate-fixes.md)), among them
   [culdcept-nx](https://github.com/ChanseyIsTheBest/culdcept-nx) (the WMV movie hook and its H.265 path) and
   [pgr3-nx](https://github.com/ChanseyIsTheBest/pgr3-nx) (the installer's shaders and README).
+- **[lemasterxar5](https://github.com/lemasterxar5/blacklight_reswitch)**: the LSFG frame generation of
+  blacklight_reswitch 1.2.0 (its deko3d present code and installer step, from
+  [celosia-nx](https://github.com/lemasterxar5/celosia-nx)), and the crowd density idea; **PalindromicBreadLoaf**:
+  lsfg-deko3d (through [Cemu-nx](https://github.com/NaGaa95/Cemu-nx)).
 - **[kanelynch-nx](https://github.com/iqbalriz/kanelynch-nx)** and its installer: the movie hook as this port uses it,
   and the installer's fixes.
 - **reNut and [masterspike52](https://github.com/masterspike52/reNut)**: Renut's Direct3D-level renderer (reused with

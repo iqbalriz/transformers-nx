@@ -1483,3 +1483,39 @@ The installer: lib/lsfg.js and wasm/lsfgprep-bundle.js (theirs), an optional "Ad
 the DLC (app.js, index.html), the files passed through worker.js to buildPackage (lib/install.js: under
 switch/transformers-nx/lsfg/Cache/), NOTICES and README. Open: the bundle's source is not in blacklight_reswitch (its
 header names wasm-src/make-bundle.js; probably celosia-nx's): to be found and named before the installer is published.
+
+### LSFG with the user's cache in Ryujinx (2026-12-11)
+
+The user's Lossless.dll (E:\Ports\Xbox Recomp\transformers\lsfg, outside every repository) made into the cache by the
+installer's own preparer run in Node (a scratch harness loading wasm/lsfgprep-bundle.js in a vm context: a web-only
+Emscripten build, no Node or file access of its own; the DLL given to it in memory): Performance 26 shaders, 165,112
+bytes, 7 s; Quality 26, 361,876 bytes, 31 s; written to that folder's Cache/ and copied to the emulated SD's
+lsfg/Cache. Like game data: never committed or shared.
+
+emu_lsfg25 (the everyday build, transformers_lsfg_mode 2 = 25 x2, Performance): 0 error lines; "[lsfg] ready 1280x720
+performance flow 1/4 x2: 25 passes, 100 dispatches, 1.3 MiB own"; in play 26.8-27.5 real fps and 53.7-54.9 shown (one
+generated frame each), 18.3 ms between images on average, worst 19-64 ms in the steady windows (loads: up to 553 ms).
+The frame captures are the real picture (before the generator): the same scenes as without LSFG. The generated
+frames' look, the GPU time and memory on the console are not known yet (Ryujinx's GPU is the PC's).
+
+### Console run 22: LSFG 25 x2 on the console (2026-12-11, the user: "Yes, console run")
+
+out/console_runs/console_run22: the everyday build 9ffdce10 (LSFG, no PGO or LTO), the card's toml with logging, the
+profiles, banjo_show_fps, transformers_lsfg_mode 2 (25 x2), Performance; the cache from the user's DLL put in
+sdmc:/switch/transformers-nx/lsfg/Cache (52 files, all matched; three needed a second put; left on the card, the
+user's own). The user played the open world and opened the game menu twice. 0 error lines.
+- "[lsfg] ready 1280x720 performance flow 1/4 x2: 25 passes, 100 dispatches, 1.3 MiB own": the generator ran.
+- In play 23-27.6 real fps and 46-55 shown (one generated frame each); the menu's pauses and returns worked.
+- Gameplay windows against run 20 a100 (the same build type, no LSFG, crowd 100): game 24.5 fps (10th percentile
+  19.7) against 26.5 (18.3): the real rate held near 25 by the mode, the low end a little higher; render thread 18.7 ms
+  against 17.8; Renut's GPU 21.5 ms against 19.9 (the generator's own queue is not in that figure); draws 2,680
+  against 2,483 (another session).
+- Pacing: 52.4 images a second shown (median); images later than 25 ms: 4 in a median 10 s, up to 215 in the worst
+  window (a load).
+- GPU memory: the region 568 MB, peak 567, 97 MB free at the end, against run 20's 516 MB, peak 514: LSFG's images
+  grew it about 50 MB; it fitted.
+The card has 1.1.0 (a7d85498) and c50659fa back, both matched (a first restore from the installer's release folder put
+1.1.1 there by mistake; corrected).
+**Decision (the user, 2026-12-11, after run 22: "Smoother, keep it"):** LSFG stays, off by default (the menu's
+Frame generation row; the installer's optional Lossless.dll step). Before a release: PGO trained again on this code,
+and the preparer bundle's source named in the installer's notices.
