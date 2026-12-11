@@ -474,7 +474,11 @@ namespace plume {
             DEPTH_TARGET = 1U << 1,
             STORAGE = 1U << 2,
             UNORDERED_ACCESS = 1U << 3,
-            CUBE = 1U << 4
+            CUBE = 1U << 4,
+            // transformers-nx (2026-12-11, blacklight_reswitch's prototype-nx of 2026-11-28, for LSFG's picture): deko3d only,
+            // a render or depth target made without hardware compression (the same pixels; no decompression before each
+            // read). Other backends ignore it.
+            NO_COMPRESSION = 1U << 5
         };
     };
 

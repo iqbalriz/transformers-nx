@@ -1398,3 +1398,88 @@ Tests:
 - On the console: this code as use4 (run 21); the 1.1.1 NRO itself differs only in its version byte.
 
 Not done: the user's install from the page, the pushes.
+
+## LSFG frame generation: a first study (2026-12-11, the user: "Study LSFG port")
+
+What blacklight_reswitch 1.2.0 has, read from its public files (not cloned; some parts unread, marked so):
+- **app/thirdparty/lsfg-deko3d** (PalindromicBreadLoaf, GPL-3.0-or-later; a runtime subset copied from Cemu-nx 1.3.3):
+  13 sources (binding, cache_format, cache_load, cache_store, dksh, error, image_graph, layout, pe_resources, schedule,
+  sha256, shader_set, spirv_module) and include/lsfg/{backend,common}. Not read yet.
+- **app/src/renut_engine/gpu/backend/lsfg_present.cpp** (its own, "prototype-nx (2026-12-05)"): Planned() and
+  SubmitFrame(plume::Deko3DSwapChain*, const DkImage&); one generated frame a real one (x2); a present thread of its
+  own that shows the generated image, waits the step less 2 ms, then the real one; 128 MiB of memory; RGBA8 images;
+  paused while the game menu is open. Keys prototype_lsfg_mode (0 off, 30x2, 25x2, 20x2), _performance (true), _flow
+  (4), _max_height (720). It never changes the frame cap.
+- **The shaders are not in any repository**: they come from the player's own Lossless.dll (Lossless Scaling, a paid
+  PC program), made into a shader cache read from sdmc:/switch/prototype-nx/lsfg/Cache/{Performance,Quality}.
+  Its README says its installer prepares the cache in the browser from the player's DLL; that code, the cache's
+  format, the call sites in present / render_thread and any GPU cost figures are not read yet.
+
+What this tree has: the base's plume carries a Vulkan bridge (app/thirdparty/plume/plume_lsfg_bridge.h, LSFG-VK,
+reading Lossless.dll from a path) with a stub that declines (plume_lsfg_stub.cpp); this port renders through deko3d,
+so the Vulkan bridge does not apply. The deko3d route is blacklight_reswitch's.
+
+Decisions for the user: a clone of the repository to read it whole (a download); whether they own Lossless Scaling
+(without its DLL there is nothing to run); and, later, a console test (it changes the picture: off by default).
+
+### The study, from a clone (E:\Ports\Xbox Recomp\_refs\blacklight_reswitch, depth 1 at 0097fead; outside this project)
+
+**Runtime (the NRO).**
+- app/thirdparty/lsfg-deko3d: 13 .cpp and 17 headers, about 4,700 lines, GPL-3.0-or-later, "unmodified except
+  version.hpp". It reads the cache, plans the passes within a 128 MiB budget and binds them; no shaders inside.
+- lsfg_present.{h,cpp} (835 lines): Planned / Active / Drain / SubmitFrame. While on, Renut draws its picture
+  (scan-out and overlays) into a B8G8R8A8 render target of its own instead of a swap image; SubmitFrame (on the queue's
+  owner, the command stage after its submit) copies it into one of two slots, runs the chain, copies the generated
+  frame beside it; a present thread with its own deko3d queue acquires swap images and shows generated then real,
+  each step = max(measured real interval, the mode's hold) / 2, sleeping the step less 2 ms. The two slots'
+  backpressure holds the game to the mode's real rate. Menu open: Planned() 0, the usual present after a Drain.
+- present.cpp: about 90 lines under PROTOTYPE_LSFG (LsfgTarget, PresentGeneratedLocked, StageLsfgCall, the Drain at a
+  swap-chain rebuild and before an ordinary present). Every base function they use is in this tree's present.cpp too
+  (RecordScanOut, FitFrame, detail::SubmitWasStaged, record::StageCall / WaitStageCall, NotePresentFence,
+  overlay::DrawLocked); the swap chain is B8G8R8A8_UNORM here as there (video.cpp).
+- game_menu.cpp: an atomic "menu open" flag and two rows (mode: Off / 30x2 / 25x2 / 20x2; quality: Performance /
+  Quality). This tree's menu has no such flag yet.
+
+**The player's cache (the installer).** installer/lib/lsfg.js (4 KB) runs wasm/lsfgprep-bundle.js (3.8 MB, a prebuilt
+emscripten bundle: lsfg-deko3d's preparer + SPIRV-Cross + devkitPro uam 1.1.0, from celosia-nx's installer, GPL-3.0)
+in a worker: Lossless.dll in, lsfg/Cache/{Performance,Quality}/ out, put into the package. Its source is celosia-nx's,
+not in this clone. The cache depends only on the DLL, not on the game.
+
+**Not found anywhere:** GPU cost figures (their README's numbers count real frames only), and notes on artifacts.
+
+**What adopting it would take here:** the library unmodified; lsfg_present with this port's key names
+(transformers_lsfg_*) and cache folder (sdmc:/switch/transformers-nx/lsfg/Cache); the present.cpp blocks; a menu-open
+flag and two rows in the twelve languages; CMake; installer: lsfg.js, the bundle, an optional "Lossless.dll" step and
+its i18n. Off by default (mode 0: only a check before each present). Then PGO trained again before a release.
+Questions only a console can answer: the generator's GPU time at 720p (this port's GPU ~19 ms of a 33 ms frame in the
+open world), its 128 MiB beside this game's memory, and how 25x2 / 20x2 look with real frames that dip below the hold
+(run 21: 10th percentile 25.5 fps). Rules: the player's Lossless.dll and the cache made from it are like game data,
+never committed or shared; testing needs the user's own DLL.
+
+### LSFG ported (2026-12-11, the user: "Yes, port it")
+
+The port (from the clone at 0097fead, nothing else changed in it):
+- app/thirdparty/lsfg-deko3d: copied whole (31 files), unmodified.
+- src/renut_engine/gpu/backend/lsfg_present.{h,cpp}: theirs with the keys renamed (transformers_lsfg_mode, _performance,
+  _flow, _max_height, _dump; groups Transformers/Graphics and /Diagnostics), the SD folder
+  sdmc:/switch/transformers-nx/lsfg/Cache, the menu flag blur::g_transformers_game_menu_open, the missing-cache
+  message pointing at the installer. **One change of behaviour:** when the generator cannot be made for the menu's
+  settings (no cache, say), Planned() returns 0 so frames take the usual present (g_unavailable_settings), instead of
+  their present thread's "real frames only"; a change of the network tries again.
+- present.cpp: their five TRANSFORMERS_LSFG blocks (include, the Drain in RebuildSwapChain, LsfgTarget and
+  PresentGeneratedLocked, the branch before the swap image's acquire, StageLsfgCall).
+- plume: RenderTextureFlag::NO_COMPRESSION (deko3d only: a render target without hardware compression), theirs,
+  used only by LSFG's picture; the first build failed without it.
+- game menu: the open flag (set in Open, cleared in BeginClose), rows "Frame generation (LSFG)" (30 x2, 25 x2, 20 x2,
+  Off; default Off) and "LSFG quality" (Performance, Quality), texts in the twelve languages (written here).
+- CMakeLists: their lsfg_deko3d library block, TRANSFORMERS_LSFG=1.
+
+Ryujinx (the everyday build): emu_lsfgoff (default, mode 0): 0 error lines, "[lsfg] mode 0", 52-60 fps as before.
+emu_lsfgnocache (mode 1, no cache, their behaviour): the missing cache reported, but every frame through the present
+thread at 1-58 fps with holds up to 1.9 s; hence the change above. emu_lsfgnocache2 (with it): the warning once, then
+43-60 fps, 0 error lines. LSFG itself (with a cache) is not tested yet: that needs the user's own Lossless.dll.
+
+The installer: lib/lsfg.js and wasm/lsfgprep-bundle.js (theirs), an optional "Add LSFG frame generation" step after
+the DLC (app.js, index.html), the files passed through worker.js to buildPackage (lib/install.js: under
+switch/transformers-nx/lsfg/Cache/), NOTICES and README. Open: the bundle's source is not in blacklight_reswitch (its
+header names wasm-src/make-bundle.js; probably celosia-nx's): to be found and named before the installer is published.

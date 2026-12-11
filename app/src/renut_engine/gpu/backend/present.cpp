@@ -33,6 +33,9 @@
 #endif
 #include "renut_engine/gpu/overlay/overlay_ui.h"
 #include "renut_engine/gpu/overlay/overlay_drawer.h"  // banjo-nx (2026-10-19): HasLatest
+#if defined(TRANSFORMERS_LSFG)
+#include "renut_engine/gpu/backend/lsfg_present.h"  // prototype-nx (2026-12-05): frame generation
+#endif
 #include "renut_engine/gpu/banjo_renut_record.h"  // banjo-nx (2026-11-21, item 5): the stage's present
 #include "renut_engine/gpu/banjo_renut_tuning.h"
 #include "renut_engine/gpu/backend/render_thread.h"
@@ -134,6 +137,9 @@ void ApplyVsync(VideoState &s) {
 }
 
 void RebuildSwapChain(VideoState &s) {
+#if defined(TRANSFORMERS_LSFG)
+  lsfg_present::Drain();  // prototype-nx (2026-12-05): the present thread done with this swap chain
+#endif
   // Submit rather than abandon an open list: plume tracks layouts on record.
   if (s.list_open)
     detail::SubmitAndAdvance(s, nullptr, nullptr);
@@ -885,6 +891,78 @@ void StagePresentCall(const void *a);
 uint64_t g_last_present_call = 0;
 bool g_present_staged = false;  // PresentLocked made the present a stage call (Video::Present: the fence is its)
 
+// transformers-nx (2026-12-11): blacklight_reswitch 1.2.0's LSFG hook, as it was there.
+#if defined(TRANSFORMERS_LSFG)
+// prototype-nx (2026-12-05): the picture Renut draws while LSFG is on (the swap chain's size and format), and the stage
+// call that hands it to lsfg_present after the frame's submit.
+struct LsfgTarget {
+  std::unique_ptr<plume::RenderTexture> texture;
+  std::unique_ptr<plume::RenderFramebuffer> framebuffer;
+  uint32_t width = 0, height = 0;
+};
+LsfgTarget g_lsfg_target;
+struct StageLsfgArgs {
+  plume::Deko3DSwapChain *swap_chain;
+  const DkImage *image;
+  plume::RenderCommandFence *fence;
+};
+void StageLsfgCall(const void *a);
+
+void PresentGeneratedLocked(VideoState &s, const PresentImage &image) {
+  banjo::renut_gpu::record::WaitStageCall(g_last_present_call);  // the stage's last present or hand-over made
+  g_last_present_call = 0;
+  const uint32_t out_w = s.swap_chain->getWidth(), out_h = s.swap_chain->getHeight();
+  LsfgTarget &t = g_lsfg_target;
+  if (!t.texture || t.width != out_w || t.height != out_h) {
+    t.framebuffer.reset();
+    t.texture.reset();
+    plume::RenderTextureDesc desc = plume::RenderTextureDesc::Texture2D(out_w, out_h, 1, plume::RenderFormat::B8G8R8A8_UNORM);  // the swap chain's (video.cpp)
+    desc.flags |= plume::RenderTextureFlag::RENDER_TARGET | plume::RenderTextureFlag::NO_COMPRESSION;
+    t.texture = s.device->createTexture(desc);
+    const plume::RenderTexture *attachment = t.texture.get();
+    t.framebuffer = s.device->createFramebuffer(plume::RenderFramebufferDesc(&attachment, 1));
+    t.width = out_w;
+    t.height = out_h;
+  }
+  if (!Video::EnsureCommandListLocked())
+    return;
+  static const uint32_t kProfileLabel = gpu_profile::Label("present and overlays");
+  gpu_profile::Mark(s, kProfileLabel);
+  plume::RenderCommandList *cmd = s.command_list;
+  cmd->barriers(plume::RenderBarrierStage::GRAPHICS,
+                plume::RenderTextureBarrier(t.texture.get(), plume::RenderTextureLayout::COLOR_WRITE));
+  cmd->setFramebuffer(t.framebuffer.get());
+  const FrameFit fit = FitFrame(out_w, out_h, image.source_width ? image.source_width : image.width,
+                                image.source_height ? image.source_height : image.height);
+  const bool covers = fit.viewport.x <= 0.0f && fit.viewport.y <= 0.0f &&
+                      fit.viewport.x + fit.viewport.width >= float(out_w) &&
+                      fit.viewport.y + fit.viewport.height >= float(out_h);
+  if (!covers)
+    cmd->clearColor(0, plume::RenderColor(0.0f, 0.0f, 0.0f, 1.0f));
+  RecordScanOut(s, image, out_w, out_h);
+  cmd->setViewports(plume::RenderViewport(0.0f, 0.0f, float(out_w), float(out_h)));
+  cmd->setScissors(plume::RenderRect(0, 0, int32_t(out_w), int32_t(out_h)));
+  if (s.overlay_hook)
+    s.overlay_hook(cmd, t.framebuffer.get(), out_w, out_h);
+  overlay::DrawLocked(cmd, out_w, out_h);
+  cmd->setFramebuffer(nullptr);
+  cmd->barriers(plume::RenderBarrierStage::COPY,
+                plume::RenderTextureBarrier(t.texture.get(), plume::RenderTextureLayout::COPY_SOURCE));
+  detail::SubmitAndAdvance(s, nullptr, nullptr);
+  const uint32_t submitted = (s.frame + kFramesInFlight - 1) % kFramesInFlight;
+  auto *swap = static_cast<plume::Deko3DSwapChain *>(s.swap_chain.get());
+  const DkImage *dk_image = &static_cast<plume::Deko3DTexture *>(t.texture.get())->image;
+  if (detail::SubmitWasStaged(submitted)) {
+    StageLsfgArgs args{swap, dk_image, s.fences[submitted].get()};
+    g_last_present_call = banjo::renut_gpu::record::StageCall(&StageLsfgCall, &args, sizeof(args));
+    banjo::renut_gpu::record::Hand();
+    g_present_staged = true;
+    return;
+  }
+  lsfg_present::SubmitFrame(swap, *dk_image);
+}
+#endif
+
 // pgr4-nx (2026-12-07, renut_present_cpu_acquire, A/B 488): the image taken on the CPU, its queue wait at the submit.
 bool PresentCpuAcquireOn() {
 #if defined(PLUME_DEKO3D)
@@ -922,6 +1000,23 @@ void PresentLocked(VideoState &s, const PresentImage *image) {
     return;
   }
 
+#if defined(TRANSFORMERS_LSFG)
+  // prototype-nx (2026-12-05, the user: LSFG as colosia-nx runs it): with frame generation on, the picture goes into an
+  // image of its own and the present thread (lsfg_present.cpp) shows the generated and the real frame; Renut acquires
+  // no swap image. Off (or the menu open): the present thread drained first, then the usual present.
+  {
+    const bool has_image = image && image->texture && image->descriptor != kInvalidDescriptor;
+    if (has_image && lsfg_present::Planned(false, s.swap_chain->getTextureCount())) {
+      PresentGeneratedLocked(s, *image);
+      return;
+    }
+    if (lsfg_present::Active()) {
+      banjo::renut_gpu::record::WaitStageCall(g_last_present_call);
+      g_last_present_call = 0;
+      lsfg_present::Drain();
+    }
+  }
+#endif
   plume::RenderCommandSemaphore *acquire = s.acquire_semaphores[s.frame].get();
   uint32_t image_index = 0;
   const bool cpu_acquire = PresentCpuAcquireOn();
@@ -1153,6 +1248,16 @@ void NotePresentFence(plume::RenderCommandFence *fence) {
 #endif
   g_present_count.store(index, std::memory_order_release);
 }
+
+#if defined(TRANSFORMERS_LSFG)
+// prototype-nx (2026-12-05): on the stage's thread, after its submit of the frame (PresentGeneratedLocked).
+void StageLsfgCall(const void *a) {
+  StageLsfgArgs args;
+  std::memcpy(&args, a, sizeof(args));
+  lsfg_present::SubmitFrame(args.swap_chain, *args.image);
+  NotePresentFence(args.fence);
+}
+#endif
 
 // banjo-nx (2026-11-21, item 5): on the stage's thread, after its submit of the frame.
 void StagePresentCall(const void *a) {

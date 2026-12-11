@@ -2,6 +2,7 @@
 #include "game_menu.h"
 
 #include <algorithm>
+#include <atomic>  // transformers-nx: g_transformers_game_menu_open
 #include <cfloat>
 #include <cmath>
 #include <string>
@@ -496,6 +497,12 @@ std::vector<Setting> MakeSettings(const std::string& file) {
   // (src/cpu/transformers_crowd.cpp; blacklight_reswitch's crowd density for Prototype the model), 100 by default, live.
   add(T_CROWD, "transformers_crowd_density", false,
       {C("100 %", "100", "100"), C("75 %", "75", "75"), C("50 %", "50", "50"), C("25 %", "25", "25")}, 0, Tr(H_CROWD));
+  // transformers-nx (2026-12-11, the user: "Yes, port it"): LSFG frame generation (lsfg_present.cpp, blacklight_reswitch
+  // 1.2.0's rows): off by default, live; its network.
+  add(T_LSFG, "transformers_lsfg_mode", false,
+      {C("30 x2", "1", "1"), C("25 x2", "2", "2"), C("20 x2", "3", "3"), C(Tr(C_OFF), "0", "0")}, 3, Tr(H_LSFG));
+  add(T_LSFGQ, "transformers_lsfg_performance", false,
+      {C(Tr(C_LSFG_PERF), "true", "true"), C(Tr(C_LSFG_QUAL), "false", "false")}, 0, Tr(H_LSFGQ));
   add(T_RUMBLE, "input_rumble", false, on_off(), 0, Tr(H_RUMBLE), /*always_in_file=*/false);
   add(T_SMAA, "banjo_renut_smaa", false, on_off(), 0, Tr(H_SMAA));
   // katamari-nx (2026-11-24, the user: "Make sure 4xmsaa is on by default"): Katamari's default is 4x (its toml and
@@ -792,6 +799,10 @@ void GameMenuDialog::Toggle() {
     BeginClose();
 }
 
+// transformers-nx (2026-12-11, blacklight_reswitch 1.2.0's): the menu open, for LSFG's pause
+// (renut_engine/gpu/backend/lsfg_present.cpp); the overlay always has a frame of its own, so its draws cannot tell.
+std::atomic<bool> g_transformers_game_menu_open{false};
+
 void GameMenuDialog::Open() {
   // The menu's language: the game's (the language key's choice, "System" the console's), as the game shows it: its own
   // data's language for that one (English when the game lacks it). The rows take it at their first open, and again
@@ -805,6 +816,7 @@ void GameMenuDialog::Open() {
   LoadValues();
   rex::ui::SetGameInputBlocked(true);
   state_ = State::kOpening;
+  g_transformers_game_menu_open.store(true, std::memory_order_relaxed);
   scroll_to_row_ = true;
   draws_since_open_ = 0;  // port 436
   REXLOG_INFO("game menu: open");
@@ -817,6 +829,7 @@ void GameMenuDialog::BeginClose() {
       Apply(s);
   Save();
   state_ = State::kClosing;
+  g_transformers_game_menu_open.store(false, std::memory_order_relaxed);
   REXLOG_INFO("game menu: closed");
 }
 

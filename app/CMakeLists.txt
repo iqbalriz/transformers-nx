@@ -1202,6 +1202,28 @@ if(REXGLUE_PLATFORM_SWITCH AND NOT BANJO_SWITCH_DIAG_CENSUS)  # banjo-nx (2026-1
     target_compile_definitions(renut PRIVATE RENUT_DIAG_CENSUS_OFF)
 endif()
 
+# transformers-nx (2026-12-11, the user: "Yes, port it"): LSFG frame generation, as blacklight_reswitch 1.2.0 builds it:
+# lsfg-deko3d (PalindromicBreadLoaf, GPL-3.0-or-later; the runtime subset from Cemu-nx 1.3.3, through blacklight_reswitch)
+# and the generator src/renut_engine/gpu/backend/lsfg_present.cpp (transformers_lsfg_mode, off by default). The shader
+# cache is made by the installer from the player's own Lossless.dll and only lives on the SD
+# (sdmc:/switch/transformers-nx/lsfg/Cache): never in this tree.
+if(PLUME_DEKO3D)
+    set(_lsfg_dir "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/lsfg-deko3d")
+    add_library(lsfg_deko3d STATIC
+        "${_lsfg_dir}/src/binding.cpp" "${_lsfg_dir}/src/cache_format.cpp" "${_lsfg_dir}/src/cache_load.cpp"
+        "${_lsfg_dir}/src/cache_store.cpp" "${_lsfg_dir}/src/dksh.cpp" "${_lsfg_dir}/src/error.cpp"
+        "${_lsfg_dir}/src/image_graph.cpp" "${_lsfg_dir}/src/layout.cpp" "${_lsfg_dir}/src/pe_resources.cpp"
+        "${_lsfg_dir}/src/schedule.cpp" "${_lsfg_dir}/src/sha256.cpp" "${_lsfg_dir}/src/shader_set.cpp"
+        "${_lsfg_dir}/src/spirv_module.cpp")
+    target_include_directories(lsfg_deko3d PUBLIC "${_lsfg_dir}/include")
+    target_compile_features(lsfg_deko3d PUBLIC cxx_std_20)
+    # Renut's renderer object library (cmake/banjo_renut_gpu.cmake): where present.cpp and plume's headers are.
+    target_link_libraries(banjo_renut_gpu PRIVATE lsfg_deko3d)
+    target_sources(banjo_renut_gpu PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/renut_engine/gpu/backend/lsfg_present.cpp")
+    target_compile_definitions(banjo_renut_gpu PRIVATE TRANSFORMERS_LSFG=1)
+    target_link_libraries(renut PRIVATE lsfg_deko3d)
+endif()
+
 if(REXGLUE_PLATFORM_SWITCH AND BANJO_SWITCH_RENUT_DEBUG_INFO)
     target_compile_options(banjo_renut_gpu PRIVATE -g)
     target_compile_options(plume PRIVATE -g)

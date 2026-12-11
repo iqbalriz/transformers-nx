@@ -25,6 +25,8 @@ enum MenuText : int {
   T_BRIGHTNESS, H_BRIGHTNESS,
   // transformers-nx (2026-12-11, the user: "Keep it"): transformers_crowd_density
   T_CROWD, H_CROWD,
+  // transformers-nx (2026-12-11, the user: "Yes, port it"): LSFG frame generation (lsfg_present.cpp)
+  T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL,
   kMenuTextCount
 };
 
@@ -91,6 +93,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Crowd density",
         "Pedestrians in the streets, in percent of the game's own number (100 %: as on the Xbox 360). Fewer: a little less work for the CPU. Applied to new pedestrians at once.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Frame generation (LSFG)",
+        "One made-up frame between each two real ones: twice the frames on screen. 30 x2: the game held at 30 real fps (60 shown); 25 x2: 25 (50 shown); 20 x2: 20 (40 shown). Needs the shader cache the installer makes from your own Lossless.dll. Fast motion and the HUD can show artifacts; paused while this menu is open. Off: as on the Xbox 360.",
+        "LSFG quality",
+        "The network that makes the generated frames. Performance: the light one, less GPU work. Quality: the full one, a cleaner picture in motion, more GPU work.",
+        "Performance",
+        "Quality",
     },
     {  // French
         "Paramètres", "Succès", "Commandes J%d",
@@ -145,6 +154,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Densité de la foule",
         "Piétons dans les rues, en pourcentage du nombre prévu par le jeu (100 % : comme sur Xbox 360). Moins : un peu moins de travail pour le processeur. S'applique aussitôt aux nouveaux piétons.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Génération d'images (LSFG)",
+        "Une image calculée entre deux images réelles : deux fois plus d'images à l'écran. 30 x2 : le jeu tenu à 30 images/s réelles (60 affichées) ; 25 x2 : 25 (50 affichées) ; 20 x2 : 20 (40 affichées). Nécessite le cache de shaders que l'installateur crée à partir de votre propre Lossless.dll. Les mouvements rapides et l'interface peuvent montrer des défauts ; en pause tant que ce menu est ouvert. Désactivé : comme sur Xbox 360.",
+        "Qualité LSFG",
+        "Le réseau qui crée les images générées. Performance : le léger, moins de travail GPU. Qualité : le complet, une image plus nette en mouvement, plus de travail GPU.",
+        "Performance",
+        "Qualité",
     },
     {  // German
         "Einstellungen", "Erfolge", "Steuerung S%d",
@@ -200,6 +216,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Menschendichte",
         "Fußgänger auf den Straßen, in Prozent der Anzahl des Spiels (100 %: wie auf der Xbox 360). Weniger: etwas weniger Arbeit für die CPU. Gilt sofort für neue Fußgänger.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Bildgenerierung (LSFG)",
+        "Ein berechnetes Bild zwischen je zwei echten: doppelt so viele Bilder auf dem Bildschirm. 30 x2: das Spiel bei 30 echten Bildern/s gehalten (60 angezeigt); 25 x2: 25 (50 angezeigt); 20 x2: 20 (40 angezeigt). Braucht den Shader-Cache, den das Installationsprogramm aus deiner eigenen Lossless.dll erstellt. Schnelle Bewegungen und die Anzeige können Fehler zeigen; pausiert, solange dieses Menü offen ist. Aus: wie auf der Xbox 360.",
+        "LSFG-Qualität",
+        "Das Netz, das die generierten Bilder erzeugt. Leistung: das leichte, weniger GPU-Arbeit. Qualität: das volle, ein saubereres Bild in Bewegung, mehr GPU-Arbeit.",
+        "Leistung",
+        "Qualität",
     },
     {  // Italian
         "Impostazioni", "Obiettivi", "Comandi G%d",
@@ -255,6 +278,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Densità della folla",
         "Pedoni per le strade, in percentuale del numero previsto dal gioco (100%: come su Xbox 360). Meno: un po' meno lavoro per la CPU. Si applica subito ai nuovi pedoni.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Generazione fotogrammi (LSFG)",
+        "Un fotogramma calcolato tra due reali: il doppio dei fotogrammi sullo schermo. 30 x2: il gioco tenuto a 30 fps reali (60 mostrati); 25 x2: 25 (50 mostrati); 20 x2: 20 (40 mostrati). Richiede la cache degli shader che l'installer crea dal tuo Lossless.dll. I movimenti rapidi e l'interfaccia possono mostrare difetti; in pausa mentre questo menu è aperto. Disattivato: come su Xbox 360.",
+        "Qualità LSFG",
+        "La rete che crea i fotogrammi generati. Prestazioni: quella leggera, meno lavoro per la GPU. Qualità: quella completa, immagine più pulita in movimento, più lavoro per la GPU.",
+        "Prestazioni",
+        "Qualità",
     },
     {  // Spanish
         "Ajustes", "Logros", "Controles J%d",
@@ -309,6 +339,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Densidad de peatones",
         "Peatones en las calles, en porcentaje del número del juego (100 %: como en Xbox 360). Menos: algo menos de trabajo para la CPU. Se aplica al instante a los nuevos peatones.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Generación de fotogramas (LSFG)",
+        "Un fotograma calculado entre cada dos reales: el doble de fotogramas en pantalla. 30 x2: el juego a 30 fps reales (60 en pantalla); 25 x2: 25 (50 en pantalla); 20 x2: 20 (40 en pantalla). Necesita la caché de shaders que el instalador crea con tu propio Lossless.dll. Los movimientos rápidos y la interfaz pueden mostrar defectos; en pausa mientras este menú está abierto. Desactivado: como en Xbox 360.",
+        "Calidad de LSFG",
+        "La red que crea los fotogramas generados. Rendimiento: la ligera, menos trabajo de GPU. Calidad: la completa, imagen más limpia en movimiento, más trabajo de GPU.",
+        "Rendimiento",
+        "Calidad",
     },
     {  // Polish
         "Ustawienia", "Osiągnięcia", "Sterowanie G%d",
@@ -362,6 +399,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Gęstość tłumu",
         "Przechodnie na ulicach, w procentach liczby przewidzianej przez grę (100%: jak na Xbox 360). Mniej: nieco mniej pracy dla procesora. Działa od razu dla nowych przechodniów.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Generowanie klatek (LSFG)",
+        "Jedna obliczona klatka między każdymi dwiema prawdziwymi: dwa razy więcej klatek na ekranie. 30 x2: gra utrzymana na 30 prawdziwych kl./s (60 na ekranie); 25 x2: 25 (50 na ekranie); 20 x2: 20 (40 na ekranie). Wymaga pamięci podręcznej shaderów, którą instalator tworzy z twojego własnego Lossless.dll. Szybki ruch i interfejs mogą pokazywać błędy; wstrzymane, gdy to menu jest otwarte. Wyłączone: jak na Xbox 360.",
+        "Jakość LSFG",
+        "Sieć tworząca wygenerowane klatki. Wydajność: lekka, mniej pracy GPU. Jakość: pełna, czystszy obraz w ruchu, więcej pracy GPU.",
+        "Wydajność",
+        "Jakość",
     },
     {  // Russian
         "Настройки", "Достижения", "Управление И%d",
@@ -415,6 +459,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Плотность толпы",
         "Пешеходы на улицах, в процентах от числа, заданного игрой (100 %: как на Xbox 360). Меньше: чуть меньше работы для процессора. Сразу действует на новых пешеходов.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Генерация кадров (LSFG)",
+        "Один вычисленный кадр между каждыми двумя настоящими: вдвое больше кадров на экране. 30 x2: игра держится на 30 настоящих кадрах/с (60 на экране); 25 x2: 25 (50 на экране); 20 x2: 20 (40 на экране). Нужен кэш шейдеров, который установщик делает из вашего собственного Lossless.dll. При быстром движении и в интерфейсе возможны артефакты; на паузе, пока это меню открыто. Выкл.: как на Xbox 360.",
+        "Качество LSFG",
+        "Сеть, создающая сгенерированные кадры. Производительность: лёгкая, меньше работы GPU. Качество: полная, более чистая картинка в движении, больше работы GPU.",
+        "Производительность",
+        "Качество",
     },
     {  // Portuguese
         "Configurações", "Conquistas", "Controles J%d",
@@ -469,6 +520,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "Densidade da multidão",
         "Pedestres nas ruas, em porcentagem do número do jogo (100%: como no Xbox 360). Menos: um pouco menos de trabalho para a CPU. Aplicado na hora aos novos pedestres.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "Geração de quadros (LSFG)",
+        "Um quadro calculado entre cada dois reais: o dobro de quadros na tela. 30 x2: o jogo mantido em 30 fps reais (60 na tela); 25 x2: 25 (50 na tela); 20 x2: 20 (40 na tela). Precisa do cache de shaders que o instalador cria a partir do seu próprio Lossless.dll. Movimentos rápidos e a interface podem mostrar defeitos; pausado enquanto este menu está aberto. Desligado: como no Xbox 360.",
+        "Qualidade do LSFG",
+        "A rede que cria os quadros gerados. Desempenho: a leve, menos trabalho da GPU. Qualidade: a completa, imagem mais limpa em movimento, mais trabalho da GPU.",
+        "Desempenho",
+        "Qualidade",
     },
     {  // Japanese
         "設定", "実績", "P%d 操作",
@@ -515,6 +573,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "通行人の密度",
         "街の通行人の数を、ゲーム本来の数に対する割合で指定します（100%：Xbox 360と同じ）。少ないほどCPUの負荷がわずかに減ります。新しく現れる通行人にすぐ適用されます。",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "フレーム生成 (LSFG)",
+        "実際のフレーム2枚の間に計算したフレームを1枚入れ、画面のフレーム数を2倍にします。30 x2：ゲームは実30fps（表示60）；25 x2：25（表示50）；20 x2：20（表示40）。インストーラーがご自身のLossless.dllから作るシェーダーキャッシュが必要です。速い動きやHUDに乱れが出ることがあります。このメニューを開いている間は停止します。オフ：Xbox 360と同じ。",
+        "LSFGの品質",
+        "生成フレームを作るネットワーク。パフォーマンス：軽い方で、GPUの負荷が少ない。品質：完全な方で、動きの中の画像がきれいですが、GPUの負荷が増えます。",
+        "パフォーマンス",
+        "品質",
     },
     {  // Korean
         "설정", "도전 과제", "P%d 조작",
@@ -561,6 +626,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "행인 밀도",
         "거리의 행인 수를 게임 원래 수에 대한 비율로 정합니다(100%: Xbox 360과 동일). 적을수록 CPU 부담이 조금 줄어듭니다. 새로 나타나는 행인에게 바로 적용됩니다.",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "프레임 생성 (LSFG)",
+        "실제 프레임 두 장 사이에 계산한 프레임 한 장을 넣어 화면의 프레임 수를 두 배로 합니다. 30 x2: 게임은 실제 30fps(화면 60); 25 x2: 25(화면 50); 20 x2: 20(화면 40). 설치 프로그램이 본인의 Lossless.dll로 만드는 셰이더 캐시가 필요합니다. 빠른 움직임과 HUD에 잔상이 보일 수 있으며, 이 메뉴가 열려 있는 동안은 멈춥니다. 끔: Xbox 360과 동일.",
+        "LSFG 품질",
+        "생성 프레임을 만드는 네트워크. 성능: 가벼운 쪽, GPU 부담이 적음. 품질: 전체 쪽, 움직임 속 화면이 더 깨끗하지만 GPU 부담이 큼.",
+        "성능",
+        "품질",
     },
     {  // Chinese (Simplified)
         "设置", "成就", "P%d 操作",
@@ -604,6 +676,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "行人密度",
         "街上行人的数量，按游戏原有数量的百分比（100%：与 Xbox 360 相同）。越少，CPU 的负担略微减轻。立即应用于新出现的行人。",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "帧生成 (LSFG)",
+        "在每两帧真实画面之间插入一帧计算出的画面：屏幕上的帧数翻倍。30 x2：游戏保持在真实 30 帧（显示 60）；25 x2：25（显示 50）；20 x2：20（显示 40）。需要安装程序用您自己的 Lossless.dll 制作的着色器缓存。快速运动和界面可能出现瑕疵；此菜单打开时暂停。关闭：与 Xbox 360 相同。",
+        "LSFG 质量",
+        "生成帧所用的网络。性能：轻量的，GPU 负担更小。质量：完整的，运动中画面更干净，GPU 负担更大。",
+        "性能",
+        "质量",
     },
     {  // Chinese (Traditional)
         "設定", "成就", "P%d 操作",
@@ -647,6 +726,13 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // transformers-nx (2026-12-11): T_CROWD, H_CROWD
         "行人密度",
         "街上行人的數量，按遊戲原有數量的百分比（100%：與 Xbox 360 相同）。越少，CPU 的負擔略微減輕。立即套用於新出現的行人。",
+        // transformers-nx (2026-12-11): T_LSFG, H_LSFG, T_LSFGQ, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
+        "幀生成 (LSFG)",
+        "在每兩幀真實畫面之間插入一幀計算出的畫面：螢幕上的幀數加倍。30 x2：遊戲保持在真實 30 幀（顯示 60）；25 x2：25（顯示 50）；20 x2：20（顯示 40）。需要安裝程式用您自己的 Lossless.dll 製作的著色器快取。快速移動和介面可能出現瑕疵；此選單開啟時暫停。關閉：與 Xbox 360 相同。",
+        "LSFG 品質",
+        "產生幀所用的網路。效能：輕量的，GPU 負擔較小。品質：完整的，移動中畫面更乾淨，GPU 負擔較大。",
+        "效能",
+        "品質",
     },
 };
 

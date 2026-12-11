@@ -785,7 +785,8 @@ namespace plume {
             flags |= DkImageFlags_UsageRender;
             // Colour targets compressed; depth too with Deko3DOptions::depthCompression (SwitchWakerHD's defaults left it
             // off as not verified).
-            if (!depth || g_deko3dOptions.depthCompression) {
+            // transformers-nx (2026-12-11): not with RenderTextureFlag::NO_COMPRESSION (LSFG's picture, present.cpp)
+            if ((!depth || g_deko3dOptions.depthCompression) && !(desc.flags & RenderTextureFlag::NO_COMPRESSION)) {
                 flags |= DkImageFlags_HwCompression;
                 compressed = true;  // sasrt-nx (2026-10-21): Deko3DOptions::depthResolve
             }
