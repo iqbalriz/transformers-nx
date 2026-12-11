@@ -1576,3 +1576,31 @@ to 25 x2 in the game menu and played on. 0 error lines.
 - LSFG on: "[lsfg] ready ... 25 x2" when switched in the menu, 19.8-27.5 real and 39.7-55.0 shown frames a second.
 - GPU memory at the end: the region 564 MB, peak 531, 60 MB free.
 The card has 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched.
+
+## 1.2.0 and the installer (2026-12-11, the user: "Yes, make 1.2.0")
+
+**The NRO's version.** 1.2.0 (app/CMakeLists.txt VERSION). As before the trained build (use6, 4c1e649b) was not
+relinked: nacptool and elf2nro on use6's renut.stripped.elf with the cover icon, in E:\trpgo\use6_v120. With 1.1.1 the
+same steps give 4c1e649b byte for byte; the 1.2.0 NRO (6f399d7c..., 65,808,636 bytes) differs from it in two bytes
+(the version). The PGO rule holds: trained on the shipped settings (PGO 5), measured on the console (run 23).
+
+**The installer** (transformers-nx-installer): tools/make_release.py as for 1.1.1 with --nro
+use6_v120\renut_1.2.0.nro --version 1.2.0: only the NRO and manifest.json changed (the shaders, variants, pipeline list,
+shader_common.h and the toml as 1.1.1's). README: what 1.2.0 is.
+
+Tests:
+- test/full_node.mjs (game, Title Update 1, Unlocks Pack, --reference): 61 shaders, 1,467 variants; the reference files
+  1.1.0's (deko3d_glsl.bin 5cf01b93, deko3d_shaders.bin bc2ef755), so a player of 1.1.x keeps the shader files.
+- test/check_zip.py with the extracted update: OK (1,630 files, TRANS.DAT's 7,555 blocks). The zip deleted.
+- test/check_release.py: the release files the manifest names.
+- **The page's LSFG step**, in the browser pane on the local server (127.0.0.1:8195): lib/lsfg.js's prepareLsfg with the
+  user's Lossless.dll (a copy put in the served folder for the test, untracked, deleted after): both modes, 52 files in
+  70 s (the pane hidden), every file equal to the cache made by the bundle in Node, the one run 22 and 23 used on the
+  console. The page numbers it step 4. Not tested: a whole package with the DLL through the page's buttons (the file
+  picker is the user's); buildPackage only writes the files prepareLsfg returns.
+
+Found in passing: release/LICENSES.txt is still the installer template's (titled KATAMARI-NX, naming katamari-nx.nro).
+The installer does not put it in any package (the manifest does not name it; nothing reads it), so the players' SD
+folders never had it; it sits in the release folder of the repository and the page's site. Not changed in 1.2.0.
+
+Not done: the user's install from the page, the pushes.
