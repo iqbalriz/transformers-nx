@@ -1344,3 +1344,37 @@ open world's cost; the main thread's time is the rest of the scene (the engine's
   movie's frame and Optimus' place; capture 020 within 0.53 of 255).
 - Not yet: the row seen on the console, and a release build. The release NRO is PGO + LTO: with this tree changed
   (a new hook, one copy fewer, a menu row) its profile is to be trained again before a 1.1.1 (the PGO rule).
+
+## PGO trained a fourth time, for the crowd density setting (2026-12-11, the user: "Yes, retrain PGO")
+
+**Instrumented build.** E:\trpgo\gen4 (tools\build_switch_release.bat, `CMAKE_EXTRA=-DBANJO_PGO=generate
+-DBANJO_SWITCH_LTO=ON -DBANJO_RENUT_RELEASE_SHADERS=ON -DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace4`, the tree of
+e0bc6a93): renut.nro 88,254,716 bytes, sha256 8bed0af1.... Ryujinx emu_pgogen4 with emu_drawlog.toml: the emulated SD
+has no package beside the NRO, so this release-shader build drew a black world (40 "in no GLSL package" errors; not the
+build). emu_pgogen4b with emu_sync_drawlog.toml (the same plus the sync662/ keys): 0 error lines, the scenes as the
+everyday build's. Both streams moved to out/emu_sd_saved (not training data).
+
+**Training (the user's console session, 2026-12-11).** The instrumented NRO on the card with the installer's shipped
+toml (c50659fa, unchanged: the card's package is 1.1.0's, so no sync662/ keys now). pgo/banjo_pgo_4.stream (6,088,990
+bytes, sha256 3ceb1acf..., matched the card's; the console was at another address by then), merged alone into
+E:/trpgo/pgo-inplace4: 539 .gcda files (one more: transformers_crowd.cpp), runs = 1. They replace pgo-inplace/ in the
+repository.
+
+**Optimised build.** E:\trpgo\use4 (`CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace4`, the same tree):
+renut.nro 65,677,564 bytes, sha256 6ba090fe478badf4...; 0 errors, no profile mismatch. Ryujinx emu_pgouse4 (470 s,
+emu_sync_drawlog.toml): 0 error lines, the scenes as gen4b's.
+
+### Console run 21: use4 in the open world against 1.1.0 (run 17)
+
+out/console_runs/console_run21: use4 and the card's toml with run 17's logging keys (log_level info, log_file_writer,
+switch_profile_stacks, renut_gpu_profile 2, banjo_renut_diag_gpu_shaders; nothing else; crowd density 100). The user
+played the open world. 0 error lines. Gameplay windows (draws > 500 a frame), the same filter for both:
+
+| run | NRO | windows | fps | 10th percentile | lowest | render ms | GPU ms | draws |
+|---|---|---|---|---|---|---|---|---|
+| 17 | 1.1.0 (a7d85498, PGO 3) | 48 | 31.4 | 23.3 | 21.4 | 11.0 | 19.4 | 2,214 |
+| 21 | use4 (6ba090fe, PGO 4) | 43 | 33.3 | 25.5 | 20.9 | 11.2 | 19.0 | 2,390 |
+
+Two sessions by hand: about 6 % more frames with 8 % more draws, which is within what two sessions differ by, so
+"at least as fast as 1.1.0" is what this shows. The crowd hook at 100 % costs nothing that shows.
+The card has 1.1.0 (a7d85498) and c50659fa back, both matched. Not yet: 1.1.1's version number, the installer and the push (the user's word).
