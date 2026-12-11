@@ -1519,3 +1519,39 @@ The card has 1.1.0 (a7d85498) and c50659fa back, both matched (a first restore f
 **Decision (the user, 2026-12-11, after run 22: "Smoother, keep it"):** LSFG stays, off by default (the menu's
 Frame generation row; the installer's optional Lossless.dll step). Before a release: PGO trained again on this code,
 and the preparer bundle's source named in the installer's notices.
+
+## PGO trained a fifth time, for LSFG (2026-12-11, the user: "Yes, retrain PGO")
+
+- Instrumented: E:\trpgo\gen5 (the tree of 170a115e; as gen4's options): 88,430,844 bytes, sha256 8e301d68.... Ryujinx
+  emu_pgogen5 (emu_sync_drawlog.toml): 0 error lines, LSFG mode 0; its stream moved to out/emu_sd_saved.
+- Training: the user's console session with the card's toml c50659fa. pgo/banjo_pgo_5.stream (6,132,414 bytes, sha256
+  bdb7b2c5..., matched the card's) merged into E:/trpgo/pgo-inplace5: 540 .gcda files (one more: lsfg_present.cpp's
+  object and the library's), runs = 1; the largest arc count 8,756,578,722, so sum_max is held at 0xFFFFFFFF
+  (pgo_summary.py's cap; the format's field is 32-bit): GCC's hot threshold a little lower than the exact one.
+- Optimised: E:\trpgo\use5 (`-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace5`): 65,685,756 bytes, sha256 ee6c9151...;
+  0 errors, no profile mismatch. Ryujinx emu_pgouse5 (LSFG off): 0 error lines, 54-60 fps in the menus' and first
+  level's windows; emu_pgouse5_lsfg (25 x2, the user's cache on the emulated SD): 0 error lines, 27 real and 54 shown.
+- **The training's settings were not the shipped ones:** after the session the card's toml (ea9cb55f) had four keys the
+  game menu wrote when it closed: transformers_crowd_density = 25, transformers_lsfg_mode = 3 (20 x2, with the cache
+  from run 22 on the card), transformers_lsfg_performance = true, input_rumble = false. With logging off there is no
+  log of when they changed. So part (or all) of the session ran with LSFG on and a quarter of the crowd, against the
+  PGO rule (train with the settings the build ships with: crowd 100, LSFG off). The user decides: keep PGO 5 or train
+  again. The card has 1.1.0 (a7d85498) back; its toml is left as the user's menu wrote it (their own choices).
+
+### PGO trained again on the shipped settings: PGO 5 (2026-12-11, the user: "Retrain with defaults")
+
+- The same instrumented build (gen5, 8e301d68...: the code has not changed since), the card's toml put back to the
+  shipped c50659fa (crowd 100, LSFG off, rumble on). The user played without changing the menu; afterwards the card's
+  toml was still c50659fa.
+- pgo/banjo_pgo_6.stream (6,112,974 bytes, sha256 61c08882..., matched the card's). The first session's profile moved
+  aside to E:/trpgo/pgo-inplace5_session1 (the streams write into the gen build's folder), the second merged into a
+  fresh E:/trpgo/pgo-inplace5: 540 .gcda files, runs = 1, sum_max 2,884,779,543 (under the 32-bit cap this time; the
+  first session's largest count, 8.8 billion, came from LSFG or the small crowd).
+- Optimised: E:\trpgo\use6: 65,808,636 bytes, sha256 4c1e649b...; 0 errors, no profile mismatch. Copied to the
+  repository's pgo-inplace/ as PGO 5.
+- Ryujinx: emu_pgouse6 / emu_pgouse6b (LSFG off) and emu_pgouse6_lsfg (25 x2): 0 error lines each, "[lsfg] ready"
+  with 25 x2. Their frame rates mean nothing: the user's own shader build (another tool) held the CPU at 100 % through
+  all three (3-60 fps, render thread up to 64 ms a frame); the first Ryujinx also took a minute to exit, so the second
+  run did not start until the retry. Speed is for the console run.
+- The card has 1.1.0 (a7d85498) and the user's own toml (ea9cb55f, the menu's choices from the first session) back,
+  both matched.
