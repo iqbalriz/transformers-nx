@@ -1613,3 +1613,43 @@ installer named as transformers-nx-installer, and the trademark line (Transforme
 icon). app/icon/app.ico (the PC build's icon, the base's) is not described there and was not checked.
 docs/building.md keeps the base's Katamari examples, as it says itself. kanelynch-nx and its installer have the
 same leftovers (not changed here).
+
+## The base's ports 663-732: a first study (2026-12-11, the user: "ultimate base has new commits again, can we pull it
+again and see what can we salvage")
+
+renut-ultimate\base pulled (fast-forward, the user's word): 4e6a2970 (port 662) to a1c2aec3 (port 732), 9 commits,
+272 files, about 31,000 lines. Read from docs/changelog.md and docs/ultimate-fixes.md; nothing merged yet.
+
+**Where this port spends its time** (run 21's rex_profile.log, 33 open-world windows at 25-45 fps): the game's main
+thread 98.2 % of a core, the render thread 38.6 %, another game thread 16.7 %, the stage 7.5 %; CPU total 170 % of
+400 %. Run 23: GPU 18.6 ms a frame at 35.7 fps (28 ms frames). So the open world is held by the main thread, not
+the GPU or the render thread: the ports that make the game's code or the main thread's Direct3D calls cheaper are the
+ones that can raise the frame rate here.
+
+By value for this port:
+- **Ports 663-669, 709, 716, game-code batch 1** (the generator and post-codegen: liveness, machine copies, store cards,
+  indirect-call promotions, memcpy inlining). On Katamari after 709: the main thread 3-5 % less a frame, the game's job
+  thread 4-8 % less, fps +2-3 %. Needs this port's own data (the prompts' steps: a counted PC run, the promotions list,
+  lists from a console PGO run). The largest change: all generated code again.
+- **Ports 710-714, pgr4-nx hand-off 5** (the Direct3D setters and draw path on the game's thread, the stage on core 3):
+  PGR4's main-thread host code 11.2 to about 7.5 ms a frame. Exact, on by default.
+- **Ports 704-708** (render thread round 4): exact; the render thread is not this port's limit.
+- **Port 715**: the SDK's developer windows (L+R and the D-pad) and L+R+ZL's A/B lap off by default. In this port both
+  are **on** today (input_lr_dpad_menus, input_lr_zl_ab_lap true in sdk/src/input/switch/switch_input_driver.cpp): a
+  player can open them. Worth taking whatever else is decided.
+- **Ports 717-722 (FNV-NX)**: dynamic resolution restarting after a mode change (this port has the menu rows), one
+  barrier before a resolve's mip copies, STFS read guards (the DLC is STFS), no swap chain rebuild on a window notice,
+  the keyboard applet pause. **724-727 (ReXGlue v0.14.0)**: kernel fixes, on.
+- **Ports 728-731**: FXAA and FSR 1 (picture options, off), uam's half precision (only the new shaders reach it), a
+  multisampled resolve into a cube face, LSFG (renut_lsfg_*), the frame cap in steps of 5. **732**: LSFG's cache read
+  from sdmc:/config/lsfg first, shared with other ports and emulators; the base's installer writes it there.
+- 670-689 (blacklight's base changes) and 690-703 (Street12-NX): mostly off by default or for other games' faults.
+- Shaders: XenosRecomp's only change (684, precise positions) is off; uam's patch 15 only for dk_h2op. The game's
+  shader files should stay 1.1.0's (to be confirmed by the installer test after a merge).
+
+**LSFG overlaps:** the base's 731 is pgr4-nx's form of the same blacklight code, with differences: keys renut_lsfg_*
+(this port: transformers_lsfg_*), the mode as 1 or 2 generated frames with the frame cap (generation only at a cap of
+40 or more, or none) instead of this port's 30 / 25 / 20 x2, the shared folder (732), and **no fallback** when the
+cache is missing (its Planned() still plans generation after "[lsfg] unavailable"; this port's g_unavailable_settings
+fix of 267e43dd is not in it: a hand-off item for the base). A merge would take the base's, keep this port's fallback,
+and choose the menu's form.
