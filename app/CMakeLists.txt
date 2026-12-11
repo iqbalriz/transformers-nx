@@ -1186,7 +1186,7 @@ if(REXGLUE_PLATFORM_SWITCH)
     rexglue_switch_add_nro(renut
         NAME "${RENUT_GAME_NAME}"  # port 193: set once, above
         AUTHOR "Iqbalriz"  # transformers-nx: as kanelynch-nx (the user: "change the author nro name to iqbalriz")
-        VERSION "1.1.0"  # transformers-nx: 1.1.0 (2026-12-10), the base's ports 554-662 and PGO 3; 1.0.0 was the first release
+        VERSION "1.1.1"  # transformers-nx: 1.1.1 (2026-12-11), crowd density and PGO 4; 1.1.0 the base's ports 554-662 and PGO 3; 1.0.0 the first release
         ${RENUT_ICON_ARG})
 endif()
 

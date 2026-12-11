@@ -1378,3 +1378,23 @@ played the open world. 0 error lines. Gameplay windows (draws > 500 a frame), th
 Two sessions by hand: about 6 % more frames with 8 % more draws, which is within what two sessions differ by, so
 "at least as fast as 1.1.0" is what this shows. The crowd hook at 100 % costs nothing that shows.
 The card has 1.1.0 (a7d85498) and c50659fa back, both matched. Not yet: 1.1.1's version number, the installer and the push (the user's word).
+
+## 1.1.1 and the installer (2026-12-11, the user: "Yes, make 1.1.1")
+
+**The NRO's version.** 1.1.1 (app/CMakeLists.txt VERSION). As for 1.1.0, the trained build (use4, 6ba090fe) was not
+relinked: nacptool and elf2nro on use4's renut.stripped.elf with the cover icon, in E:\trpgo\use4_v111. The same steps
+with 1.1.0 give 6ba090fe byte for byte; the 1.1.1 NRO (aaa8172b..., 65,677,564 bytes) differs from it in one byte
+(the version). The PGO rule holds.
+
+**The installer** (transformers-nx-installer): tools/make_release.py as for 1.1.0 with --nro
+use4_v111\renut_1.1.1.nro --version 1.1.1: 267 shaders (61 in default.xex, 206 in the NRO); variants.txt, the
+pipeline list, shader_common.h and the toml unchanged. README: what 1.1.1 is.
+
+Tests:
+- test/full_node.mjs (game, Title Update 1, Unlocks Pack, --reference): the reference files 1.1.0's
+  (deko3d_glsl.bin 5cf01b93, deko3d_shaders.bin bc2ef755), so a player of 1.1.0 keeps the shader files.
+- test/check_zip.py with the extracted update: OK (1,630 files, TRANS.DAT's 7,555 blocks). The zips deleted.
+- test/check_release.py: the 5 release files the manifest names.
+- On the console: this code as use4 (run 21); the 1.1.1 NRO itself differs only in its version byte.
+
+Not done: the user's install from the page, the pushes.
