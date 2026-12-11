@@ -1555,3 +1555,24 @@ and the preparer bundle's source named in the installer's notices.
   run did not start until the retry. Speed is for the console run.
 - The card has 1.1.0 (a7d85498) and the user's own toml (ea9cb55f, the menu's choices from the first session) back,
   both matched.
+
+### Console run 23: the PGO 5 release (2026-12-11, the user: "Yes, console run")
+
+out/console_runs/console_run23: E:\trpgo\use6 (4c1e649b..., the tree of 8ab45166 with PGO 5), run 21's toml (the shipped
+settings with logging: crowd 100, LSFG off). The user played the open world about 5 minutes, then set Frame generation
+to 25 x2 in the game menu and played on. 0 error lines.
+
+| Gameplay windows (draws > 500 a frame) | run 23, LSFG off | run 21 (1.1.1, PGO 4) | run 23, LSFG 25 x2 |
+|---|---|---|---|
+| Windows | 43 | 43 | 24 |
+| Game fps (mean) | **35.7** | 33.3 | 25.4 real (about 50 shown) |
+| 10th percentile / lowest | **27.4 / 24.3** | 25.5 / 20.9 | 22.4 / 19.0 |
+| Render thread | 10.7 ms | 11.2 ms | 11.6 ms |
+| Renut's GPU a frame | 18.6 ms | 19.0 ms | 20.2 ms (the generator's queue not in it) |
+| Draws a frame | 2,250 | 2,390 | 2,275 |
+
+- LSFG off: about 7 % more frames than 1.1.1, the low end 2-3 fps higher (another session: 6 % fewer draws, so part
+  of it is the route).
+- LSFG on: "[lsfg] ready ... 25 x2" when switched in the menu, 19.8-27.5 real and 39.7-55.0 shown frames a second.
+- GPU memory at the end: the region 564 MB, peak 531, 60 MB free.
+The card has 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched.
