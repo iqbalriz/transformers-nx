@@ -1653,3 +1653,42 @@ By value for this port:
 cache is missing (its Planned() still plans generation after "[lsfg] unavailable"; this port's g_unavailable_settings
 fix of 267e43dd is not in it: a hand-off item for the base). A merge would take the base's, keep this port's fallback,
 and choose the menu's form.
+
+## The base's ports 663-733 merged (branch ultimate-732, 2026-12-11, the user: "Merge all on a branch")
+
+The base's commits came from GitHub (the local clone in renut-ultimate\base is partial and could not serve its objects
+to a fetch); the base had port 733 by then (LSFG's shared cache under sdmc:/config/lsfg/Cache/Deko3D). master stays at
+4340fae2 (1.2.0 and its notes); the merge is 8065b2d9 on ultimate-732, its resolutions in its message: the base's LSFG
+(renut_lsfg_*, the shared folder) with this port's no-cache fallback, the base's frame cap in steps of 5 (this port's
+default 60), the base's AA / upscale rows with "Off" as their reset default (as this port ships), this port's game lists.
+
+Defaults (a script over every REXCVAR_DEFINE, master against the merge): changed only input_lr_dpad_menus and
+input_lr_zl_ab_lap (now false: port 715), renut_capture_give_readonly (true, port 706) and renut_memo_set_second_lines
+(false, port 708). New keys: every one that could change the picture is off or empty (renut_aa_* empty follow this
+port's SMAA keys, false; FSR only by the upscale row; LSFG mode 0). The player's toml key transformers_lsfg_mode is
+gone: renut_lsfg_mode now (the user's card toml has the old key; the menu writes the new one).
+
+Builds:
+- PC (tools/build_pc.bat; the generator rebuilt, codegen and post_codegen.py in full by the build itself): 0 errors,
+  53 min. post_codegen: 161 machine copies in 12 shards, store-card runs across members (1,525 member calls continue
+  their caller's run), 82 calls without the r1 reload, 0 headers over the 24,000-line cap, 84 promotions (this port's
+  list); idea 113 had no out/hot_insns.json yet (the counted run, next).
+- tools/switch_shaders.ps1: 267 compiled, 0 failed.
+- Switch (tools/build_switch.bat): the first try failed at the new FSR host shaders ("no function dk_h2op"): the PC uam
+  in out/deko3d_tools/uam-build was a copy of kanelynch-nx's of 2026-12-05 (its uam patches 1-12). Built from this tree
+  with devkitPro's MSYS2 gcc (out/deko3d_tools/uam-msys732; the old binary kept as out/deko3d_tools/uam_before732.exe).
+  Port 683 made uam's CMake skip `_GNU_SOURCE HAVE_POSIX_MEMALIGN` for an MSYS system, which is right for clang64 but
+  not for MSYS's own gcc (strdup undeclared, os_memory_aligned.h missing): given as CMAKE_C_FLAGS / CMAKE_CXX_FLAGS
+  instead (a hand-off item for the base). Then 0 errors, 47 min: e1fe6a07..., 57,977,084 bytes.
+- Host shaders, old uam against new: 100 the same, 2 changed by their sources (rectangle_list*), 6 by single bits
+  (point_sprite*, present_lut_cs, stream_convert_cs, target_readback_cs, ui_depth_upscale_ps): the FMZ bits of uam patch
+  14 (port 612), which the old copied uam did not have. So since the 662 merge this port's host shaders were built
+  without patch 14; now as the base means them. The game's shaders are compiled by the NRO's own uam (built from the
+  tree) and the installer's wasm uam (tag uam110-sw8-bnx7, accepted on the console in runs 21-23): not affected.
+
+Ryujinx (e1fe6a07, while the user's Ounce2NX shader build held the CPU at 100%: 5-7 fps, so no timing): emu_m732
+(emu_drawlog.toml) and emu_m732_lsfg (emu_lsfg25.toml with the key renamed renut_lsfg_mode): 0 error lines each,
+instruction forms self-check 45,144 of 45,144, "[lsfg] ready 1280x720 performance ... 25 passes" from the port's own
+lsfg/Cache/Performance (the base's shared sdmc:/config/lsfg folder is not on the emulator card: the fallback works).
+At that speed both reached the legal screen in 470 s, not gameplay. Still to do on this branch: gameplay in Ryujinx
+with the CPU free, the counted PC run and indirect census for batch 1's per-game lists, the PC verify and poison runs.
