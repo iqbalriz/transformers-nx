@@ -1,1 +1,11 @@
-# transformers-nx: empty until this game's own indirect census (tools/indirect_no_cache.py; Katamari's sites taken out)
+# renut-ultimate (game-code idea 72, tools/indirect_no_cache.py): the polymorphic indirect call sites of a PC
+# census (indirect_m732.txt; at least 100000 calls, the busiest target under 0.5 of them): tools/indirect_calls.py writes them
+# without the one-entry site cache. <function> <site>  # calls, busiest target's share
+822F4BA8 0  # 282188911 calls, 18.7 %
+82344440 0  # 3052084 calls, 0.1 %
+821ED780 0  # 1177524 calls, 48.0 %
+821E5ED8 2  # 655000 calls, 18.0 %
+822A1308 0  # 278691 calls, 0.0 %
+821E5ED8 0  # 271170 calls, 17.7 %
+821E5E28 0  # 121872 calls, 16.7 %
+82195098 0  # 119094 calls, 33.3 %

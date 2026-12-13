@@ -1692,3 +1692,47 @@ instruction forms self-check 45,144 of 45,144, "[lsfg] ready 1280x720 performanc
 lsfg/Cache/Performance (the base's shared sdmc:/config/lsfg folder is not on the emulator card: the fallback works).
 At that speed both reached the legal screen in 470 s, not gameplay. Still to do on this branch: gameplay in Ryujinx
 with the CPU free, the counted PC run and indirect census for batch 1's per-game lists, the PC verify and poison runs.
+
+### Game-code batch 1's per-game data on ultimate-732 (2026-12-13, the user: "Run them now")
+
+- **Counted run + indirect census** (`count732`, PC, 900 s, the census script into the first level; 0 errors, gameplay
+  at 60 fps): app/out/pc/logs/hot_counts.txt and out/indirect_m732.txt (1,012 sites). The census path must have no
+  space: `--banjo_diag_indirect_census=E:/Ports/Xbox Recomp/...` was split at the space and the table went to a file
+  named E:/Ports/Xbox (moved into out/).
+- **Lists:** indirect_promotions.py --merge: 84 old sites, 8 targets added, 5 new (89; 19 with two or three targets);
+  indirect_no_cache.py: 8 polymorphic sites (app/indirect_no_cache.txt); pgo_hot_edges.py over PGO 5's pgo-inplace/:
+  1,241 edges to 139 leaves; hot_layout.py --make-list-pgo: 2,265 functions; switch_hot_bulk.py --pgo --merge: 274
+  functions added (164 to 438 entries).
+- **switch_hot_bulk.py on a finished tree stops** ("a leaf-local form this tool does not know"): the card passes write
+  `{ REX_LEAF_STORE(...); { REX_CARD_FLUSH_G(); return; } }` returns, which localize_native.unleaf_numbered does not
+  take apart (in post_codegen the copies are made before those passes, so post_codegen itself is fine). Run it on a
+  fresh code generation (tools/codegen.ps1 first), then post_codegen. A hand-off item for the base.
+- **Counted again** after the copies changed (`count732b`, as the base's prompt says): hot_insns 435 copies, 1,171
+  functions entered; idea 113 404 registers left in ctx in 65 functions, idea 117 293 functions.
+- **Verify** (`verify_m732`, `verify_m732b`, tools/run_pc_verify.ps1, 900 s each): 17 copies differed, the same
+  register at the return with the same values in both runs (r0, r4, r6, f9, f10; r4 often the original's plus 0x38, r0
+  the original's link-register value against 0): 11 among the 274 new entries and 6 old ones that verify_bulk2 had
+  passed before the merge (820C9AC0, 820C9C58, 82294788, 822BB5D8, 822BDBA0, 822F48A8), so batch 1's copy rules
+  changed them. The pattern looks like the base's leaf-local scratch case (game-code-ideas.md, passes 4-5: a value the
+  generator keeps in a leaf-local, compared only because the callers' liveness is conservative), but no proof was
+  made here that no caller reads them, so the 17 are `# out:` lines in localized_bulk.txt, not excused. 418 copies.
+- **Verify again** (`verify_m732c`): **0 differences**, 412 of 418 copies reached, 595.1 M calls compared; the
+  generated-code self-checks (891 M read-only constants, 17.5 M promoted indirect calls) 0 differences.
+- **Poison** (`poison_m732`, banjo_hot_poison_dead, 900 s): played into the first level at 60 fps, the picture right,
+  no crash or NaN. Two reports at a root's exit, r4 of sub_82210FA0 and XER of sub_822AD7F0: both roots passed
+  verify_m732c with poison off, which is the base's pass-4 case (the original calls a member's hooked copy, which
+  poisons the dead register at its return; the copy inlines it and poisons nothing). Kept.
+- tools/tests/localize_inlined_cap_test.py: OK (0 headers over the cap).
+- **Switch** (tools/build_switch.bat with the lists): 0 errors; 61,815,036 bytes (57,977,084 with 161 copies: +3.8 MB
+  for the 418). Ryujinx `emu_m732b` (600 s, LSFG off): 0 errors, gameplay (Optimus on the Decepticon level), the
+  self-check 45,144 of 45,144.
+- **The merge lost a line of this port's:** `FlushHeldStripsIfAnyLocked()` at the top of PresentLocked
+  (transformers_renut_tiled_strips, run 12). The merge took the base's present.cpp on the belief that this port's side
+  held only LSFG there. Found by `emu_m732b_lsfg` (LSFG 25x2): every capture black from the start (LSFG-off captures were
+  right), the frame read before its held strip resolves were made. Put back (present.cpp); `emu_m732c_lsfg` (300 s):
+  captures as the LSFG-off run's, gameplay, 26.6 real / 53.3 shown fps, 0 errors; `emu_m732c` (LSFG off, 300 s): 0 errors,
+  the same captures. NRO 1c7d3277. A check over every file of the merge (each line this port added since 4e6a2970,
+  looked for in the merged file) found nothing else lost: the rest is the LSFG this port replaced with the base's, and
+  port 698's limiter (off by default, as before).
+- Not done: a console run, a PGO retrain on this tree (the copies changed: PGO 5's profile no longer matches it all),
+  the installer for the base's shared LSFG folder.
