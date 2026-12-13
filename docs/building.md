@@ -126,6 +126,20 @@ copies compile to different code, so each has its own profile (port 81): `pgo/` 
 `BANJO_PGO_DIR`), `pgo-inplace/` for the in-place one (`BANJO_PGO_DIR_IN_PLACE`). A folder writes and reads the one of
 its form, so with the defaults these steps make and use `pgo-inplace/`; with `IN_PLACE=OFF` on both folders, `pgo/`:
 
+**The same path** (port 753): GCC finds a function in the profile by its source file's path too. Build the instrumented and
+the optimised NRO from sources at the same path, or most of the profile is dropped and the build says nothing: PGR4's
+render thread took 8.8 us a draw that way, 5.2 with its profile. The configure now stops on a profile that
+`tools/pgo_merge.py` made elsewhere. With a second PC, make both builds there. For a profile it did not make, it builds
+at the first one's path with
+`python tools/with_drive.py D: C:\ <command>` (D: means C:\ until the command ends, also when D: is a USB drive, which is
+out of sight meanwhile), and
+`python tools/pgo_profile_check.py <build folder>` counts what a finished build lost.
+
+An LTO link needs `make` on PATH: GCC runs the pieces of `-flto=N` side by side only through it, and without it does them
+one by one and says nothing (pgr4-nx, 2026-12-12: 296 of 510 pieces in 68 minutes on a second PC). devkitPro has one in
+`C:\devkitPro\msys2\usr\bin`: put that folder at the END of PATH, so that its other tools do not replace the build's. A single
+`lto1` process during the link is the sign.
+
 1. **Instrumented:** `-DBANJO_PGO=generate -DBANJO_SWITCH_LTO=ON`. Play it: it writes `pgo/banjo_pgo_<N>.stream` next to
    the NRO every 2 minutes, at HOME and at exit.
 2. **Merge** on the PC that built it (the streams name its folders): `python tools/pgo_merge.py <folder with the
@@ -135,7 +149,7 @@ its form, so with the defaults these steps make and use `pgo-inplace/`; with `IN
    in place; its configure stops while `pgo-inplace/` has no profile, and `IN_PLACE=OFF` builds the hooked form with
    `pgo/`). It carries no game shader and reads `deko3d_glsl.bin` beside itself. `pgo/` in this repository is the
    profile of the releases before port 81 (the hooked form). A function changed since the instrumented build keeps no
-   profile. So train again after a change to the draw path's own functions: port 179 added calls inside
+   profile, nor does any function below an edit that adds or removes lines in its file (GCC also finds it by its line). So train again after a change to the draw path's own functions: port 179 added calls inside
    FastDrawLocked and DrawStateLocked, and Blur's NRO with the profile trained before it drew at 14.75 us a draw
    (render thread) until it was trained again (11.56 us; blur-nx, 2026-11-18).
    Ports 236-238 change the draw path's functions too: banjo-nx's N&B with the profile trained before them ran 13 %

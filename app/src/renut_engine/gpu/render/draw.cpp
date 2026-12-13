@@ -664,6 +664,7 @@ REXCVAR_DEFINE_BOOL(banjo_renut_diag_edram_carry_always, false, "Banjo/Renut",
 
 REXCVAR_DECLARE(bool, banjo_renut_neon_compare);  // banjo-nx (2026-10-20, from sa2-nx): backend/queued.cpp
 REXCVAR_DECLARE(bool, banjo_renut_diag_resolve_trace);  // pgr4-nx (A/B 555): banjo_renut_tuning.cpp
+REXCVAR_DECLARE(int32_t, prototype_report_seconds);  // port 744: banjo_renut_tuning.cpp
 
 namespace renut::gpu {
 
@@ -765,8 +766,8 @@ namespace {
 // thread in the call with its static's guard, three calls a draw).
 int8_t g_diag_counts = 0;  // 1 on, -1 off, 0 not read yet
 bool DiagCountsInit() {
-  bool on = true;
-  if (REXCVAR_GET(banjo_renut_lean_diagnostics)) {
+  bool on = REXCVAR_GET(prototype_report_seconds) > 0;  // port 744: no report, no counts for it
+  if (on && REXCVAR_GET(banjo_renut_lean_diagnostics)) {
     auto *logger = ::rex::GetLoggerRaw(::rex::log::core());
     on = logger && logger->should_log(spdlog::level::info);
   }
@@ -12444,6 +12445,82 @@ FetchSpec FetchSpecWords(const SharedConstants &sc, const ShaderRecord &vs, bool
   return p[0] != 0.0f || p[1] != 0.0f || p[2] != 0.0f || p[3] != 0.0f ? 8u : 0u;
 }
 
+// Port 751 (Project G.E.C.K., robzilla10001, with its author's permission; its fo3_early_opaque of 2026-11-06): a pixel
+// shader that can discard has its depth tested after it, also for the pixels the test then rejects. banjo_deko3d_early_z
+// tests first where the draw writes no depth. A world shader writes it, and often has one clip of its own (the
+// material's alpha, taken only when a constant is below 1): in a draw that cannot take it, testing first gives the same
+// pixels and the hidden ones are never shaded. The renderer cannot know such a clip, so the port lists its shaders.
+// The draw's answer has a key bit of its own (sasrt_words[34] bit 5): reserved bit 3, which G.E.C.K. used, is the
+// vertex shader's clip distance here (SasrtClipBit), written after it.
+REXCVAR_DEFINE_STRING(renut_early_depth_shaders, "", "Renut",
+                      "deko3d: pixel shaders whose depth is tested before they run also in draws that write depth, as "
+                      "\"HASH:cN.x\" (16 hex digits; the shader discards nothing while float constant N's component is at "
+                      "least 1) or \"HASH\" (nothing but the alpha test ever discards), with commas between. Only draws "
+                      "with no alpha test, no alpha to coverage and no stencil writes take it. The same pixels when the "
+                      "list is right; a wrong entry leaves holes in the depth. Empty: none, as before")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+constexpr u32 kEarlyDepthWord = 34, kEarlyDepthWordBit = 0x20u;
+struct EarlyDepthShader {
+  uint64_t hash = 0;
+  int32_t constant = -1;  // the pixel shader's float constant that says it, -1: none
+  u32 component = 0;
+};
+int8_t g_early_depth_listed = 0;  // 1: the list has an entry, -1: none, 0: not read yet
+const std::vector<EarlyDepthShader> &EarlyDepthShaders() {
+  static const std::vector<EarlyDepthShader> list = [] {
+    std::vector<EarlyDepthShader> out;
+    const std::string text = REXCVAR_GET(renut_early_depth_shaders);
+    size_t at = 0;
+    while (at < text.size()) {
+      const size_t comma = std::min(text.find(',', at), text.size());
+      std::string item = text.substr(at, comma - at);
+      at = comma + 1;
+      std::erase_if(item, [](char c) { return c == ' ' || c == '\t'; });
+      if (item.empty())
+        continue;
+      EarlyDepthShader e;
+      char *end = nullptr;
+      e.hash = std::strtoull(item.c_str(), &end, 16);
+      bool good = end == item.c_str() + 16 && e.hash != 0;
+      if (good && *end == ':') {
+        char *after = nullptr;
+        const long n = end[1] == 'c' ? std::strtol(end + 2, &after, 10) : -1;
+        const char c = after && after != end + 2 && *after == '.' ? after[1] : '\0';
+        good = n >= 0 && n < 256 && (c == 'x' || c == 'y' || c == 'z' || c == 'w') && !after[2];
+        if (good) {
+          e.constant = int32_t(n);
+          e.component = c == 'x' ? 0u : c == 'y' ? 1u : c == 'z' ? 2u : 3u;
+        }
+      } else if (good) {
+        good = *end == 0;
+      }
+      if (good)
+        out.push_back(e);
+      else
+        RGPU_WARN("[renut] renut_early_depth_shaders: \"{}\" is not HASH or HASH:cN.x: left out", item);
+    }
+    return out;
+  }();
+  return list;
+}
+// Whether this draw's pixel shader is a listed one that cannot discard here.
+[[gnu::cold, gnu::noinline]] bool EarlyDepthOf(const ShaderRecord *ps, const FloatConstants &constants) {
+  if (!g_early_depth_listed)
+    g_early_depth_listed = EarlyDepthShaders().empty() ? -1 : 1;
+  if (!ps)
+    return false;
+  for (const EarlyDepthShader &e : EarlyDepthShaders()) {
+    if (e.hash != ps->hash)
+      continue;
+    if (e.constant < 0)
+      return true;
+    u32 word;
+    std::memcpy(&word, constants.Register(u32(e.constant)) + 4 * e.component, 4);
+    return std::bit_cast<float>(__builtin_bswap32(word)) >= 1.0f;  // (a NaN: no)
+  }
+  return false;
+}
+
 // sasrt-nx (2026-11-08, sasrt_gpu_plain_fetches; the GPU round): the pixel shader's constant 926, bit r for each fetch
 // constant it samples (its entry's textureFetchMask) whose words for this draw have no signs or gamma (sampler_indices
 // bits 13-19) and no exponent adjust (texture_indices bits 20-25, of every dimension): the shaders' fetch code skips its
@@ -17263,6 +17340,42 @@ inline void FastRenderState(const d3d::Device &dev, const u32 *booleans, u32 out
 // key MakeKey made and the pipeline GetPipelineLocked gave, while no prebuilt pipeline came in since.
 // banjo-nx (2026-10-28, total CPU): the pipeline first, with the words its check compares (line 0; it was after the key,
 // on line 3, which the entry's prefetch did not take), then the key's draw-time fields (line 1, KeyHot), then the key.
+// Port 743 (Project G.E.C.K., its draw.cpp of 2026-11-07): an answer on a shader's generic variant, while its own is
+// built, held only until the next built pipeline of any draw came in (the prebuild epoch): while a scene's variants came
+// in one after another, every such draw looked its pipeline up again each time (there 5,000 lookups in 10 s and a render
+// thread at 40-80 ms a frame while ~180 variants arrived). It now also holds renut_provisional_keep_ms. The pixels are
+// the same (the generic variant draws what its own does, at more GPU time), so only the swap to its own is up to that
+// late; a new generation (a pipeline released) still ends every answer at once.
+REXCVAR_DEFINE_INT32(renut_provisional_keep_ms, 250, "Renut",
+                     "Renut's renderer: a draw whose own shader variant is still being built keeps the generic one this "
+                     "many milliseconds before its pipeline is looked up again, instead of at every built pipeline. The "
+                     "same pixels; its own variant is used up to that much later. 0: as before")
+    .range(0, 5000)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+[[gnu::always_inline]] inline uint64_t ProvisionalTicks() {
+#if defined(__aarch64__)
+  uint64_t v;
+  asm volatile("mrs %0, cntpct_el0" : "=r"(v));  // (libnx armGetSystemTick)
+  return v;
+#else
+  return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                      std::chrono::steady_clock::now().time_since_epoch()).count());
+#endif
+}
+uint64_t ProvisionalKeepTicks() {
+  static const uint64_t keep = [] {
+    const uint64_t ms = uint64_t(std::clamp(int(REXCVAR_GET(renut_provisional_keep_ms)), 0, 5000));
+#if defined(__aarch64__)
+    uint64_t hz;
+    asm volatile("mrs %0, cntfrq_el0" : "=r"(hz));
+    return ms * hz / 1000u;
+#else
+    return ms * 1'000'000ull;
+#endif
+  }();
+  return keep;
+}
+
 struct FastPipeline {
   plume::RenderPipeline *pipeline = nullptr;
   uint64_t rs_epoch = 0, layout_hash = 0, prebuild_epoch = 0, generation = 0;
@@ -17277,6 +17390,7 @@ struct FastPipeline {
   // without reading it (the key's own lines).
   const void *spec_keep = nullptr;
   uint64_t spec_gen = 0;
+  uint64_t made_ticks = 0;  // port 743: when a provisional answer was made (ProvisionalTicks)
   PipelineKey key{};
 };
 static_assert(offsetof(FastPipeline, hot) == 64, "FastPipeline: line 0 the check, line 1 the key's draw-time fields");
@@ -19296,7 +19410,11 @@ int FastDrawLocked(const u8 *device_state, const DrawCall &call, const ReplayCon
   if (steady_on) [[unlikely]]
     steady_sub[9] += SteadyTicks() - steady_sub_t9;
   const uint64_t prebuild_epoch = PrebuildEpochLocked();
-  const u32 misc = call.primitive | u32(geometry.per_instance) << 8 | alpha_test_func << 9 | u32(ab_off) << 16;
+  // Port 751 (renut_early_depth_shaders): the draw's answer in misc (bit 30), so every place that keeps a key by misc
+  // asks for another when it changes, and in the spec words below.
+  const bool early_depth = g_early_depth_listed >= 0 && EarlyDepthOf(ps, DrawFloatConstants(device_state, replay, true));
+  const u32 misc = call.primitive | u32(geometry.per_instance) << 8 | alpha_test_func << 9 | u32(ab_off) << 16 |
+                   u32(early_depth) << 30;
   const ShaderCacheEntry *const ps_entry = ps ? ps->entry : nullptr;
   // banjo-nx (2026-11-21, A/B 172): the spec answers kept (SpecKeep) or made.
   uint64_t steady_sub_t10 = steady_on ? SteadyTicks() : 0;  // renut_steady_census: spec
@@ -19499,7 +19617,12 @@ int FastDrawLocked(const u8 *device_state, const DrawCall &call, const ReplayCon
   // mesh: a new address at 69 % of the shadow draws) keeps the key and the pipeline; compared with the key's own.
   const u32 plain_fetches = sk.plain;  // sasrt-nx (2026-11-08); vivapinata-nx: vs (kept or made above)
   const u32 clip_bit = sk.clip;  // sasrt-nx (2026-11-08, sasrt_gpu_clip_spec)
-  const SasrtSpecWords &spec_words = sk.words;  // sasrt-nx (third round)
+  SasrtSpecWords early_words;  // port 751: the kept words with the early depth bit, for the draws that have it
+  if (early_depth) [[unlikely]] {
+    early_words = sk.words;
+    early_words.w[kEarlyDepthWord] |= kEarlyDepthWordBit;
+  }
+  const SasrtSpecWords &spec_words = early_depth ? early_words : sk.words;  // sasrt-nx (third round)
   // pgr4-nx (2026-12-07, renut_key_spec_kept, A/B 489): the key's spec compares (its spec words, plain fetches, clip bit
   // and fetch spec against the spec answers: FetchSpecDiffers alone 0.7 % of the render thread in the console's Tokyo
   // race) only when the answers were made again since the kept key was last found to agree with them, or the key is
@@ -19552,7 +19675,11 @@ int FastDrawLocked(const u8 *device_state, const DrawCall &call, const ReplayCon
     };
     // banjo-nx (2026-10-28, per-draw night, A/B 63): the prebuild epoch only for a provisional answer.
     const auto answers = [&](const FastPipeline &e) __attribute__((always_inline)) {  // pgr4-nx (2026-12-09)
-      return same_inputs(e) && (e.prebuild_epoch == prebuild_epoch || (!e.provisional && ab_off != 63)) &&
+      // Port 743: a provisional one also while it is younger than renut_provisional_keep_ms (not in the verify mode,
+      // which makes each pipeline again and compares).
+      return same_inputs(e) &&
+             (e.prebuild_epoch == prebuild_epoch || (!e.provisional && ab_off != 63) ||
+              (e.provisional && ab_off != 63 && !verify && ProvisionalTicks() - e.made_ticks < ProvisionalKeepTicks())) &&
              e.generation == g_fast_pipeline_generation;
     };
     FastPipeline *cp = &g_fast_pipelines[fp_index];
@@ -19613,6 +19740,8 @@ int FastDrawLocked(const u8 *device_state, const DrawCall &call, const ReplayCon
       f.blend_used = c.blend_used;
       f.pipeline = GetPipelineLocked(c.key, {host_vs, draw_host_ps, &declaration->layout});
       c.provisional = LastPipelineProvisionalLocked();  // banjo-nx (2026-10-28)
+      if (c.provisional)
+        c.made_ticks = ProvisionalTicks();  // port 743
       c.rs_epoch = f.rs_epoch;
       c.vs = vs->entry;
       c.ps = ps_entry;
@@ -20223,7 +20352,8 @@ void StoreFastStateLocked(const DrawCall &call, ShaderRecord *vs, ShaderRecord *
   f.rs_valid = false;  // taken again at the next fast draw (a new epoch, unless the words are the same)
   f.key_rs_epoch = 0;  // the next fast draw takes its key from the cache or makes it
   f.key_misc = call.primitive | u32(per_instance) << 8 | alpha_test_func << 9 |
-               u32(banjo::renut_gpu::g_ab_off_plain) << 16;
+               u32(banjo::renut_gpu::g_ab_off_plain) << 16 |
+               u32((key.sasrt_words[kEarlyDepthWord] & kEarlyDepthWordBit) != 0) << 30;  // port 751
   f.pipeline = pipeline;
   f.pipeline_lookups = PipelineLookupsLocked();
   f.prebuild_epoch = PrebuildEpochLocked();
@@ -23987,6 +24117,8 @@ bool DrawStateLockedInner(const u8 *device_state, const DrawCall &call, const Re
     if (!pushed)
       words.w[35] &= ~80u;  // ssasr-nx (2026-12-01): the preshader's registers are pushed only (PushPreshaderLocked)
 #endif
+    if (g_early_depth_listed >= 0 && EarlyDepthOf(ps, ps_constants))  // port 751
+      words.w[kEarlyDepthWord] |= kEarlyDepthWordBit;
     std::memcpy(key.sasrt_words, words.w, sizeof(words.w));
   }
   if (reuse_on) {
@@ -27928,6 +28060,132 @@ bool MsLayerResolveOn() {
   return on;
 }
 uint64_t g_ms_layer_resolves = 0;
+// Port 752 (Project G.E.C.K., robzilla10001, with its author's permission; its fo3_draw_ms_resolve of 2026-11-07): a 2x
+// or 4x multisampled colour resolve as a draw that averages the samples (shaders/host/resolve_ms*_ps.hlsl) instead of
+// deko3d's 2D-engine resolve, which has the whole GPU idle before and after it (plume_deko3d_commands.cpp
+// resolveTextureRegion): a draw is ordered like any other. The Xenos resolve averages too; whether every bit is the 2D
+// engine's is what renut_ms_resolve_draw_check says. Off (so is G.E.C.K.'s): no console measurement yet. A/B 613.
+REXCVAR_DEFINE_BOOL(renut_ms_resolve_draw, false, "Renut",
+                    "deko3d: a multisampled (2x, 4x) colour resolve is drawn, averaging the samples, instead of made by "
+                    "the 2D engine, which waits for the whole GPU before and after. In-run A/B: banjo_renut_ab_target = "
+                    "613. false: the 2D engine, as before. Read at start")
+    .lifecycle(::rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(renut_ms_resolve_draw_check, false, "Renut",
+                    "Diagnostic, with renut_ms_resolve_draw: every 10 s one RGBA8 resolve is made both ways and compared "
+                    "texel by texel (the log's [renut] multisampled resolve check). Waits for the GPU")
+    .lifecycle(::rex::cvar::Lifecycle::kInitOnly);
+bool MsResolveDrawOn() {
+  static const bool on = REXCVAR_GET(renut_ms_resolve_draw) && IsDeko3DSw();
+  return on && banjo::renut_gpu::g_ab_off_plain != 613;
+}
+bool DrawMsResolveLocked(HostSurface *surface, HostTexture *dest, const plume::RenderRect &rect, uint32_t host_x,
+                         uint32_t host_y) {
+#if defined(PLUME_DEKO3D)
+  auto &s = State();
+  const bool two = surface->samples == plume::RenderSampleCount::COUNT_2;
+  plume::RenderShader *const ps = s.resolve_ms_ps[two ? 0 : 1].get();
+  const plume::RenderFormat format = surface->format;
+  if (!ps || !s.present_vs || (!two && surface->samples != plume::RenderSampleCount::COUNT_4) || !dest->texture ||
+      !dest->render_target || dest->host_format != format || dest->dimension != TextureDimension::Tex2D || dest->stacked ||
+      dest->has_stacked_alias || dest->extra_levels != 0 ||
+      (format != plume::RenderFormat::R8G8B8A8_UNORM && format != plume::RenderFormat::B8G8R8A8_UNORM &&
+       format != plume::RenderFormat::R10G10B10A2_UNORM && format != plume::RenderFormat::R16G16B16A16_FLOAT &&
+       format != plume::RenderFormat::R11G11B10_FLOAT))
+    return false;
+  const uint32_t source_slot = SurfaceSampleSlotLocked(surface);
+  if (source_slot == kInvalidDescriptor)
+    return false;
+  auto &pipeline = s.resolve_ms_pipelines[uint32_t(format) << 1 | uint32_t(two)];
+  if (!pipeline) {
+    plume::RenderGraphicsPipelineDesc desc;
+    desc.pipelineLayout = s.utility_layout.get();
+    desc.vertexShader = s.present_vs.get();
+    desc.pixelShader = ps;
+    desc.primitiveTopology = plume::RenderPrimitiveTopology::TRIANGLE_LIST;
+    desc.cullMode = plume::RenderCullMode::NONE;
+    desc.renderTargetCount = 1;
+    desc.renderTargetFormat[0] = format;
+    desc.renderTargetBlend[0] = plume::RenderBlendDesc::Copy();
+    desc.depthTargetFormat = plume::RenderFormat::UNKNOWN;
+    pipeline = s.device->createGraphicsPipeline(desc);
+    if (!pipeline)
+      return false;
+    pipeline->setName("renut multisampled resolve");
+  }
+  if (!dest->copy_framebuffer) {
+    const plume::RenderTexture *targets[] = {dest->texture.get()};
+    dest->copy_framebuffer = s.device->createFramebuffer(plume::RenderFramebufferDesc(targets, 1));
+    if (!dest->copy_framebuffer)
+      return false;
+  }
+  plume::RenderCommandList *cmd = s.command_list;
+  TransitionSurfaceLocked(surface, plume::RenderTextureLayout::SHADER_READ);
+  TransitionTextureLocked(dest, plume::RenderTextureLayout::COLOR_WRITE);
+  cmd->setFramebuffer(dest->copy_framebuffer.get());
+  cmd->setViewports(plume::RenderViewport(0.0f, 0.0f, float(dest->alloc_width), float(dest->alloc_height)));
+  cmd->setScissors(plume::RenderRect(int32_t(host_x), int32_t(host_y), int32_t(host_x) + (rect.right - rect.left),
+                                     int32_t(host_y) + (rect.bottom - rect.top)));
+  cmd->setGraphicsPipelineLayout(s.utility_layout.get());
+  cmd->setPipeline(pipeline.get());
+  cmd->setGraphicsDescriptorSet(s.texture_set.get(), 0);
+  cmd->setGraphicsDescriptorSet(s.sampler_set.get(), 1);
+  UtilityPush push{};
+  push.scale[0] = push.scale[1] = 1.0f;
+  push.translate[0] = float(rect.left - int32_t(host_x));
+  push.translate[1] = float(rect.top - int32_t(host_y));
+  push.texture_index = source_slot;
+  push.sampler_index = kPointClampSamplerSlot;
+  // A multisampled texture of a host shader is a bound one on deko3d (tools/deko3d_glsl.py, as the depth resolve's).
+  const uint32_t slots[1] = {source_slot};
+  banjo::renut_gpu::record::BindFragmentTextures(cmd, 0, slots, 1);
+  cmd->setGraphicsPushConstants(0, &push, 0, sizeof(push));
+  cmd->drawInstanced(3, 1, 0, 0);
+  banjo::renut_gpu::CountDrawnResolve();
+  static uint32_t logged = 0;
+  if (LogLimited(logged, 4))
+    RGPU_INFO("[renut] multisampled resolve of {:08X} ({}x{}, {}x, format {}) drawn (renut_ms_resolve_draw)",
+              surface->guest_va, surface->width, surface->height, two ? 2 : 4, uint32_t(format));
+  // The draw path binds its own layout, pipeline, targets and viewport again.
+  g_bound.framebuffer = nullptr;
+  g_bound.pipeline = nullptr;
+  g_bound.layout = false;
+  g_bound.viewport_set = false;
+  return true;
+#else
+  (void)surface, (void)dest, (void)rect, (void)host_x, (void)host_y;
+  return false;
+#endif
+}
+bool MsResolveCheckDue(const HostTexture *dest) {
+  static const bool on = REXCVAR_GET(renut_ms_resolve_draw_check);
+  if (!on || !dest->gpu_written ||
+      (dest->host_format != plume::RenderFormat::R8G8B8A8_UNORM && dest->host_format != plume::RenderFormat::B8G8R8A8_UNORM))
+    return false;
+  static auto next = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  const auto now = std::chrono::steady_clock::now();
+  if (now < next)
+    return false;
+  next = now + std::chrono::seconds(10);
+  return true;
+}
+void ReportMsResolveCheck(const HostSurface *surface, const std::vector<u32> &drawn, const std::vector<u32> &blit) {
+  uint64_t differ = 0;
+  u32 most = 0, colours = 0, last = 0;
+  for (size_t i = 0; i < drawn.size() && i < blit.size(); ++i) {
+    colours += drawn[i] != last;  // (not one flat colour: that compares nothing)
+    last = drawn[i];
+    if (drawn[i] == blit[i])
+      continue;
+    ++differ;
+    for (u32 c = 0; c < 32; c += 8) {
+      const int a = int((drawn[i] >> c) & 0xFF), b = int((blit[i] >> c) & 0xFF);
+      most = std::max(most, u32(std::abs(a - b)));
+    }
+  }
+  RGPU_INFO("[renut] multisampled resolve check: {} of {} texels of {}x{} ({}x) differ from the 2D engine's, by {} of 255 "
+            "at most; {} changes of colour along the rows", differ, drawn.size(), surface->width, surface->height,
+            uint32_t(surface->samples), most, colours);
+}
 bool DrawResolveLayerCopyLocked(HostSurface *surface, HostTexture *dest, uint32_t slice, const plume::RenderRect &rect,
                                 uint32_t host_x, uint32_t host_y) {
   static const bool on = REXCVAR_GET(pgr3_resolve_layer_draw);
@@ -30148,10 +30406,32 @@ static void ResolveTargetsLockedImpl(const u32 *targets, u32 flags, const ClearR
                         sib.right, sib.bottom, rect.left, rect.top, rect.right, rect.bottom, host_x, host_y);
           }
           if (!copied) {
-            TransitionSurfaceLocked(surface, plume::RenderTextureLayout::RESOLVE_SOURCE);
-            TransitionTextureLocked(dest, plume::RenderTextureLayout::RESOLVE_DEST);
-            cmd->resolveTextureRegion(dest->texture.get(), host_x, host_y, surface->texture.get(),
-                                      &rect);
+            // Port 752 (renut_ms_resolve_draw): drawn. With its check due, the two images read back one after the other
+            // (the 2D engine's stays): each read submits the list, so 'cmd' is taken again.
+            bool drawn = MsResolveDrawOn() && slice == 0 && z == 0 && dest_level == 0 && exp_bias == 0 &&
+                         DrawMsResolveLocked(surface, dest, rect, host_x, host_y);
+            std::vector<u32> check_drawn, check_blit;
+            u32 check_w = dest->width, check_h = dest->height;
+            if (drawn && MsResolveCheckDue(dest) &&
+                ReadResolvedTextureLocked(dest_texture_va, check_w, check_h, check_drawn)) {
+              if (!Video::EnsureCommandListLocked())
+                return;
+              cmd = s.command_list;
+              drawn = false;
+            }
+            if (!drawn) {
+              TransitionSurfaceLocked(surface, plume::RenderTextureLayout::RESOLVE_SOURCE);
+              TransitionTextureLocked(dest, plume::RenderTextureLayout::RESOLVE_DEST);
+              cmd->resolveTextureRegion(dest->texture.get(), host_x, host_y, surface->texture.get(),
+                                        &rect);
+            }
+            if (!check_drawn.empty()) {
+              if (ReadResolvedTextureLocked(dest_texture_va, check_w, check_h, check_blit))
+                ReportMsResolveCheck(surface, check_drawn, check_blit);
+              if (!Video::EnsureCommandListLocked())
+                return;
+              cmd = s.command_list;
+            }
             // The destination's texels at the target's coordinates (a resolve to its own place): a sibling for later.
             surface->ms_sibling = {};
             if (rect.left == int32_t(host_x) && rect.top == int32_t(host_y)) {

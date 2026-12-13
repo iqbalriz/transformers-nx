@@ -180,8 +180,9 @@ textures: check each moved address by the code that forms it.
 
 ## Hook signature tables per XDK (2026-11-27, port 371)
 
-tools/xdk_2.0.5632_renut_sigs.json (Katamari, 323 hooks) and tools/xdk_2.0.6534_renut_sigs.json (Poker Smash, 326)
-place Renut's hooks exactly in a game of the same XDK:
+tools/xdk_2.0.5632_renut_sigs.json (Katamari, 323 hooks), tools/xdk_2.0.6534_renut_sigs.json (Poker Smash, 326) and
+tools/xdk_2.0.6274_renut_sigs.json (N+, 306, port 748; LTCG, below) place Renut's hooks exactly in a game of the same
+XDK:
 
   python -I tools/xdk_sigmatch.py find app/generated out/renut_image.bin tools/xdk_2.0.6534_renut_sigs.json --xdk 2.0.6534
 
@@ -199,3 +200,25 @@ its builds (a bound hook is a checked one):
 The tables hold SHA-1 hashes of the masked instruction words, sizes and addresses: no XDK code. Katamari's has no state
 block functions (port 370: it uses none); Poker Smash's names them D3DStateBlock_Capture / _Apply (descriptive names,
 its notes').
+
+## XDK 2.0.6274 (N+, N_PLUS-NX by JediSolar1, GPL-3.0; 2026-11-29, port 748)
+
+Between Katamari's 2.0.5632 and Poker Smash's 2.0.6534, with Direct3D linked by link-time code generation (D3D9LTCG).
+No table existed for it: N_PLUS-NX took the leads both tables gave where they keep the link order, then the state tables
+by record index, then exact instruction counts (the two XDKs' tables agree on nearly every function's size, so the one
+between them has the same), and read the rest. Its hooks are in tools/xdk_2.0.6274_renut_sigs.json.
+
+- **What LTCG dropped.** Direct3D_CreateDevice takes only pPresentationParameters (r7) and the out pointer (r8), its
+  flags stored inside; BeginTiling lost Flags and ClearStencil; EndTiling lost ResolveFlags (0x300), the clear colour,
+  the stencil and the parameters; CreateVertexBuffer lost usage and pool. Each is hooked through a small adapter that
+  passes the constant. EndVertices is inlined everywhere (the ring pointer becomes the end pointer).
+- **BeginIndexedVertices has to be hooked too**, even when a first look finds no use of it: N+'s level editor calls it,
+  and the XDK's own body ran on Renut's device and stopped in KeBugCheck.
+- **The device.** As Katamari's from the start through the clear values (+0x3394); later fields move (the auto surfaces
+  Present reads at +0x39DC / +0x39E0, the side buffer +0x4148); the allocation is 0x5780 with the behaviour flags at
+  +22280.
+- **SetRenderState inlined through the device's call table** (+0x40): Renut fills that table, so the state tables'
+  addresses in d3d_native_state.cpp have to be this game's (a call to 0 otherwise).
+
+XDK 2.0.7978 (Blacklight ReSwitch: Prototype): its device snapshot is 12,720 bytes (0x31B0), as N&B's title update 3,
+so its last chunk is 48 bytes; TakeLastChunk takes that size since port 748.

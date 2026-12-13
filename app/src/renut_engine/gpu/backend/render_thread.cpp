@@ -45,7 +45,7 @@ REXCVAR_DEFINE_INT32(rr6_frames_ahead, 1, "Banjo/Enhancements",
                      "How many frames the game may run ahead of Renut's render thread. 0: the game waits at its Swap "
                      "until the render thread has done the frame. 1: one frame ahead. 2 (blur-nx #37, near-exact): two "
                      "frames ahead (the game may rewrite data the render thread has yet to read)")
-    .range(0, 1)
+    .range(0, int32_t(renut::gpu::render_thread::kMaxFramesAhead))  // 2 was refused until 2026-12-13
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_INT32(rr6_diag_render_delay_ms, 0, "Banjo/Enhancements",
                      "Diagnostic: each frame's work on the render thread waits this long first, so the PC lags behind "
@@ -977,7 +977,14 @@ void SubmitPublish(SubSlot *slot, uint64_t pos);
 // after it. One claim, one line and one publish for up to six draws instead of one each (the push's cost was its
 // line traffic: the load after its stlr, 30 % of its samples, and its slot's sequence, 10 %). The worker hands each
 // draw on as its own item, as the draw pushes did: the same items in the same order.
-constexpr u32 kRunDraws = 6;
+// Port 745 (blacklight_reswitch, 2026-12-04): its game gained 0.4-0.9 frames a second with runs of 14 draws (fewer claims
+// and publishes on the drawing thread); 30 lost 1.8 (the render thread fed later). RENUT_SUBMIT_RUN_DRAWS (CMake), 6 here
+// as before: a port measures its own (14 makes a run four lines, the pool 1 MB instead of 512 KB).
+#ifndef RENUT_SUBMIT_RUN_DRAWS
+#define RENUT_SUBMIT_RUN_DRAWS 6
+#endif
+constexpr u32 kRunDraws = RENUT_SUBMIT_RUN_DRAWS;
+static_assert(kRunDraws == 6 || kRunDraws == 14, "RENUT_SUBMIT_RUN_DRAWS: 6 (two lines a run) or 14 (four)");
 struct alignas(64) DrawRun {
   void (*fn)(void *) = nullptr;
   void (*pre)(void *) = nullptr;
@@ -988,7 +995,7 @@ struct alignas(64) DrawRun {
     const void *prefetch1;
   } draw[kRunDraws] = {};
 };
-static_assert(sizeof(DrawRun) == 128, "a draw run is two lines");
+static_assert(sizeof(DrawRun) == (kRunDraws == 6 ? 128 : 256), "a draw run is two lines, or four");
 constexpr uint64_t kRuns = kSubSlots;  // (as many as the slots: a run's buffer is free again before its slot is)
 DrawRun *g_runs = nullptr;
 std::atomic<uintptr_t> g_run_owner{0};  // the one thread that makes runs (the first to push a staged draw)
@@ -1532,7 +1539,7 @@ void StartSubmitWorker() {
   banjo::renut_gpu::StartLongLivedThread(SubmitRun, 256 * 1024);
   g_push_config.submit = true;
   RGPU_INFO("Submit worker started (ssasr_submit_worker): the game's pushes go through it to the render thread{}",
-            g_runs ? "; staged draws in runs of up to 6 (ssasr_draw_runs)" : "");
+            g_runs ? fmt::format("; staged draws in runs of up to {} (ssasr_draw_runs)", kRunDraws) : std::string());
 }
 
 // A thread about to wait for the render thread (WakeForWaitLocked): a sleeping worker with items is woken (it then

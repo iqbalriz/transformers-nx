@@ -119,7 +119,8 @@ The work, in order
    - The base's Katamari layer, which goes: app\src\katamari_keys.cpp and its hooks, the Katamari lists and natives,
      game-code batch 1's lists from Katamari's runs (app\indirect_promotions.txt, app\indirect_no_cache.txt,
      app\config\hot_edges.txt and hot_functions.txt, app\src\cpu\hot\localized*.txt, out\hot_insns.json and
-     hot_entries.json; tools\ult_port_sync.py skips them since port 716), pgo\ and pgo-inplace\, its tomls and
+     hot_entries.json; tools\ult_port_sync.py skips them since port 716), batch 3's rules of the memory predictor
+     (docs\memory-predictor.md; app\src\cpu\hot\prefetch_ahead.txt and silent_stores.txt, skipped too), pgo\ and pgo-inplace\, its tomls and
      tools\make_katamari_tomls.py, dist\switch\katamari-nx, its DLC pack list, its shader file records.
    Record the base commit the branch starts from (docs\ultimate-sync.md): later base ports come in with
    tools\ult_port_sync.py --range <that commit>..<base commit>.
@@ -134,7 +135,9 @@ The work, in order
    see every module, and that the cross-module calls still resolve.
 3. Code generation and the PC port: tools\codegen.ps1 with the game's manifest and config (on a new tree it also writes
    app\generated\rexglue.cmake, which the PC build's configure includes), then python tools\post_codegen.py in full (a run whose generator says "up to date" writes nothing: use rexglue codegen
-   --ignore-stamp when the generated text must be fresh). PC build, to gameplay with the title update and DLC. Fix
+   --ignore-stamp when the generated text must be fresh; for the tree a release is built from, one such run and then
+   post_codegen.py once: a second post_codegen.py run on the same tree makes slightly more cautious code, and before
+   port 739 could lose the guest stack pointer in a machine copy). PC build, to gameplay with the title update and DLC. Fix
    what stops it; record each fix in docs\<SHORT>-ultimate-notes.md. Then tools\run_pc_verify.ps1 on the machine
    copies: 0 differences. Then python tools\built_ptr_scan.py (port 191): every code address the game builds in code
    that no translated function starts at is a callback that stops the game the first time it runs; register each real
@@ -147,7 +150,8 @@ The work, in order
 5. The Switch build and Ryujinx: the NRO with the game's shader package (tools\switch_shaders.ps1, the DKSH cache with
    tools\deko3d_variant_cache.py), run with tools\run_ryujinx.ps1 and <RYU_NEW>, to gameplay, captures every 15 s, the
    verify keys on. The picture must match the reference build's (the same scenes, and the PC build): every difference
-   found in a RenderDoc capture first. A game that runs per frame slows down at a lower frame rate: compare its scenes
+   found in a RenderDoc capture first. When a hook is suspected, a build with RENUT_HOOK_BISECT=ON (CMake) switches
+   single hooks off by key (renut_hooks_off, renut_hooks_only): halve the list. A game that runs per frame slows down at a lower frame rate: compare its scenes
    by frame, not by time. The base's off-by-default.md section 1 keys: turn one on in the game's toml only after its
    own A/B shows the same fault. Keys the last release had on and the base has off, and fixes the original project
    made for its own scenes: check each against the base's form, one by one. The base's rule: a key that breaks any
@@ -448,6 +452,34 @@ The work, in order
    differences, counts showing it was reached; a guard build with banjo_hot_poison_dead on). The original project's
    hand-written natives are grafted only where the base's machine copies do not already cover them, each checked
    against the generated code.
+   - Then take every native the library has for this game: natives/ holds the hand-written natives of every port so far,
+     and the aim is to use as many of them as possible. `python tools\natives_find.py out\renut_image.bin --xdk <build>
+     --csv out\natives_found.csv` lists each one whose original function is in this game's code, with its address here.
+     Put in every match the port does not have yet, then adapt the C runtime, Direct3D and XAudio2 natives it lists as
+     "not matched, nearest". They need no console profile first; each goes in the way natives/README.md says, verified as
+     above, and comes out if a check fails or a console A/B shows it slower. Report how many the library offered, how
+     many went in and why each of the others did not. (The user, 2026-12-12.)
+   - Short of the target frame rate on the console: when a console test shows the game below its target frame rate,
+     write new hand-written natives too (the grafted ones count), from that console profile and past optimising-
+     functions.md's gate, for the hot functions of the game thread that limits the frame, until at least 10 % of that
+     thread's CPU time on the console is in native functions: `python tools\profile_by_thread.py PROFILE ELF`, that
+     thread's samples in the hand-written natives (hand.txt's functions) against all of its samples. Each one verified
+     as above and kept only after a console A/B; measure the share again from a new console profile after each batch.
+     (The user, 2026-12-11.)
+   - This game's memory predictor. Read docs/memory-predictor.md and do its "Making a game's rules", "Fitting it to a
+     game's patterns" and "Checking on the console", step by step; the commands are there. The game code of these ports waits for
+     memory 40 to 50 % of its time on the Switch, and the predictor asks for the data before the game does: Katamari's main thread -28 % with batch 3, most of it from
+     this. Each game needs its own rules, found on the PC by a search, and the predictor itself fitted to its code:
+     - First delete app/src/cpu/hot/prefetch_ahead.txt and silent_stores.txt: the base's are addresses in Beautiful Katamari's code.
+     - Once the game plays on the PC: record three busy places with a -DRENUT_MISS_CENSUS=ON build, run the search on them, then
+       post_codegen and the Switch build. The first search takes about an hour, nearly all of it the machine's.
+     - Then edit the predictor to fit this game: the search alone is not enough (the user, 2026-12-13). Its kinds of rule were made for
+       Katamari's code patterns, and this game walks its data its own way. `python tools/miss_left.py` lists what the limiting thread
+       still waits for and the pattern behind each wait. Read those functions, change or add kinds of rule that match them
+       (tools/prefetch_ahead.py, miss_replay.cpp and prefetch_tune.py, each with its test), search again, and repeat until as many
+       waits as possible are gone: the guide's "Fitting it to a game's patterns" has the table of patterns, the steps and when to stop.
+     - Keep the rules, and each new kind, only if a console A/B, two runs of each build, shows the limiting thread's CPU time over the
+       whole scene falling by more than two runs of one build differ. A kind that works goes to the base with its test.
    - Game-code batch 1's per-game data (docs/game-code-ideas.md; its ideas are on in the base and read these
      files, each optional: without one its ideas change nothing). Make each from this game's own runs:
      - The counted run: a PC run of the scenes this port measures with `--banjo_hot_count=true`, then
@@ -493,10 +525,14 @@ The work, in order
 9. PGO + LTO: the original project's profile does not fit the new code (and a compile-time switch from step 6 needs a
    new one too). Leave the tree ready for an instrumented build and my console session (building.md), and say so.
    Before a release goes on GitHub, remind me of this step (Rules).
+   The instrumented and the optimised build need their sources at the same path (docs\building.md, section 4): built on
+   another PC or in another folder, the profile is dropped without a word. Run tools\pgo_profile_check.py on the
+   optimised build.
 10. A package for my console, built and checked in Ryujinx:
    - the NRO in the same folder and under the same name as the last release (<PLAYER_FILES>), so a player's install
      keeps working
-   - the toml with the shipped settings, a play toml with the diagnostics off, an A/B toml with 30 s halves and a
+   - the toml with the shipped settings (prototype_report_seconds = 0 for players: no 10 s report, which the game
+     thread builds), a play toml with the diagnostics off, an A/B toml with 30 s halves and a
      do-nothing control target
    - the ELF and a source snapshot, so a console profile maps to source lines
    - notes on what to test on the console (the last release against the rebased build, ABBA order) and how to turn on

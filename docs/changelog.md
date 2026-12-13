@@ -869,3 +869,43 @@ Ports 1-43 are the first round: the universal fixes of the other ports' renderer
   user and naga), the port's own folder after it; the web installer writes it there.
 - Port 733: the shared cache under sdmc:/config/lsfg/Cache/Deko3D/{Performance,Quality} (naga's layout: Cemu-nx
   keeps the Switch 2 shaders beside it in Cache/Drako3D); the web installer writes there.
+- Ports 734-735 (ds2-nx 0.0.6 / 0.0.7): an after-frame hook on the audio worker and a guest-wait observer for a
+  port's own audio fixes (ds2-nx's FMOD crackle fix uses them), and the game region from the chosen language (off).
+- Port 736: the porting and rebasing prompts: a game below its target frame rate on the console gets hand-written
+  natives until at least 10 % of its limiting game thread's console CPU time is in them.
+- Port 737: LLVM BOLT for the Switch (docs/bolt-switch.md): the RENUT_SWITCH_BOLT layout (off), a patched llvm-bolt,
+  BOLT's instrumentation with a Switch runtime and SD counter dumps, and the dumps to BOLT's .fdata on the PC.
+  On the console (Katamari, plain build): main game thread -8 %, second game thread -17 %, fps +2-4 %.
+  Over PGO + LTO with every function profiled: main game thread -0.3 %, render thread -4.6 %: ship PGO + LTO.
+- Port 738 (pgr4-nx): the SDK's exception entry right after crt0 (`.text.unlikely.rex_exception_entry`) and out by
+  an inline `svc 0x28`: in a binary over 128 MB a linker veneer in front of it overwrote x16 on every handled exception.
+- Port 739 (Project G.E.C.K.): a machine copy's tail call keeps the guest stack pointer. Game-code batch 1 could
+  leave it lowered, which crashed Fallout 3 at boot, when post_codegen.py ran twice on one tree. A port at ports
+  663-738 makes its copies again.
+- Port 740 (Project G.E.C.K.): the upscaler's shaders are made whichever pass runs first (a black picture before).
+- Port 741 (blacklight_reswitch): frame caps of 35, 40, 45, 50 and 55 run at that rate on the Switch; they ran at 30
+  or 60.
+- Port 742 (blacklight_reswitch): frame generation's 25 x2 and 20 x2 with a frame less of latency.
+- Ports 743-745: a generic pipeline kept 250 ms while its own is built (Project G.E.C.K.); no heap walk every five
+  minutes, and the 10 s report can be turned off (blacklight_reswitch); longer submit runs as a build option.
+- Ports 746-748: single Renut hooks switched off by key in a diagnostic build (Project G.E.C.K.); three tools that
+  stopped a new port (N_PLUS-NX, Project G.E.C.K.); the hook table of XDK 2.0.6274 (N_PLUS-NX) and smaller items.
+- Port 749: BOLT in the porting and rebasing prompts, after PGO + LTO.
+- Port 750 (blacklight_reswitch): LSFG gets room for its compute jobs on the GPU queue (too few hung blacklight's
+  console at the first generated frames), and 30 x2 has the lower latency too.
+- Port 751 (Project G.E.C.K.): a port can list pixel shaders whose depth is tested before they run in draws that
+  write depth (none listed in the base).
+- Port 752 (Project G.E.C.K.): multisampled colour resolves drawn instead of made by the 2D engine (off), with a check
+  that compares the two.
+- Port 753 (pgr4-nx and the base): a PGO profile fits only sources at the path it was trained at; elsewhere GCC dropped
+  most of it without a word. The configure stops on that now, one tool counts what a build lost and another gives a
+  second PC the first one's drive letter.
+- Port 754: natives/, every port's hand-written natives (281 of 29 games), with tools/natives_find.py to list the ones a
+  new game's code can use. Both prompts take from it before any new native is written.
+- Port 755 (game-code batch 3, part 1): cheaper store cards, dot products, unaligned vectors, interlocked loops, inlined string
+  loops and stores that change nothing. Beautiful Katamari on the console: 7 % less CPU time on the main thread and over
+  all threads. Take it with a code generation.
+- Port 756 (game-code batch 3, part 2): the memory predictor. A game's data is fetched before it asks, by rules a search finds on
+  the PC: with port 755 Katamari's main thread takes 28 % less CPU time (about 4 points of it its own hand natives), all threads
+  17 %. Each game needs its own rules (docs/memory-predictor.md); the base's two rules files are Katamari's.
+- Port 757: `rr6_frames_ahead = 2` is taken; it was offered but refused. The default stays 1.

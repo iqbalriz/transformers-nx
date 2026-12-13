@@ -162,7 +162,11 @@ The work, in order
    whose shader the build lacks, so areas nobody played show invisible objects (S4ep1-nx 0.5.0 shipped 97 of the 282 in
    Sonic 4's data.cpk). Before the first Renut build, list the argument registers each hooked D3D function reads in the
    generated code and compare them with the hook's signature: an LTCG-linked Direct3D drops constant arguments (Sonic
-   4's CreateDevice and Present take none; docs/xdk-notes.md). Check where the game reads its controller: banjo_late_input
+   4's CreateDevice and Present take none; docs/xdk-notes.md). A D3D function the game calls and no hook covers runs the
+   XDK's own body on Renut's device (N+'s level editor stopped in BeginIndexedVertices). When the picture breaks and a
+   hook is suspected, a build with RENUT_HOOK_BISECT=ON (CMake) switches single hooks off by key (renut_hooks_off,
+   renut_hooks_only): halve the list. When the GPU limits the frame, look at the heaviest world pixel shaders: one that
+   discards only below a constant (its material alpha) goes into renut_early_depth_shaders (docs/off-by-default.md). Check where the game reads its controller: banjo_late_input
    (on) delays the first read after each Swap and assumes it happens on the thread that swaps; Sonic 4 reads on a
    frame thread of its own, and ran at a quarter speed until it was off. The base's defaults to settle for this game:
    - SMAA is on (banjo_renut_smaa) but runs only right after the draw whose pixel shader is in
@@ -214,11 +218,45 @@ The work, in order
      and the PC's profiler now, the console when I send a log), with tools/localize_native.py and
      tools/switch_hot_bulk.py --merge, then further eligible functions in batches, watching NRO size, free heap and build
      time. Profile in Ryujinx as well as on the PC, because we are optimising for ARM.
-   - Hand-write a function only from console profile data, past the guide's gate, with the evidence recorded in hand.txt.
-     A PC or Ryujinx profile never qualifies, however clear it looks, so expect no hand-written natives until I send a
-     console profile.
+   - Take every hand-written native the library already has for this game, before writing any of your own. natives/ holds
+     the natives of every port so far, by game, XDK build and function, and the aim is to use as many of them as
+     possible: each one is a hot function already solved. Run
+     `python tools/natives_find.py out/renut_image.bin --xdk <build> --csv out/natives_found.csv`: it lists every
+     library native whose original function is in this game's code, with its address here (ports that had none of their
+     own found 7 to 14). Then:
+     - Put in every match marked "found", and every "check by hand" one whose instructions do match.
+     - Go on to the functions it lists as "not matched, nearest": the C runtime, Direct3D and XAudio2 code every game
+       links. Find each in this game, compare the instructions with the nearest build's, and adapt its native.
+     - Look through the same engine's and the same developer's other games in natives.csv for functions this game shares.
+     They need no console profile first (their evidence is in natives.csv), but each goes in the way natives/README.md
+     says and is verified as below: the guard, and 0 differences with counts showing it ran. One that fails a check or
+     that a console A/B shows to be slower comes out, and the notes say why. Report how many the library offered, how
+     many went in and why each of the others did not. (The user, 2026-12-12.)
+   - Write a new one only from console profile data, past the guide's gate, with the evidence recorded in hand.txt. A PC
+     or Ryujinx profile never qualifies, however clear it looks, so expect no new natives, beyond the library's, until I
+     send a console profile.
+   - Short of the target frame rate on the console: when a console test shows the game below its target frame rate,
+     new hand-written natives are no longer optional. Write them, from that console profile and past the guide's gate, for
+     the hot functions of the game thread that limits the frame, until at least 10 % of that thread's CPU time on the
+     console is in native functions: `python tools/profile_by_thread.py PROFILE ELF`, that thread's samples in the
+     hand-written natives (hand.txt's functions, the library's included) against all of its samples. Each one verified as below and kept only
+     after a console A/B; measure the share again from a new console profile after each batch. (The user, 2026-12-11.)
    Verify each against the generated code before it is on (tools/run_pc_verify.ps1: 0 differences, with the counts showing
    it was reached; a guard build with banjo_hot_poison_dead on shows a wrong liveness claim the guard cannot see).
+   - This game's memory predictor. Read docs/memory-predictor.md and do its "Making a game's rules", "Fitting it to a
+     game's patterns" and "Checking on the console", step by step; the commands are there. The game code of these ports waits for
+     memory 40 to 50 % of its time on the Switch, and the predictor asks for the data before the game does: Katamari's main thread -28 % with batch 3, most of it from
+     this. Each game needs its own rules, found on the PC by a search, and the predictor itself fitted to its code:
+     - First delete app/src/cpu/hot/prefetch_ahead.txt and silent_stores.txt: the base's are addresses in Beautiful Katamari's code.
+     - Once the game plays on the PC: record three busy places with a -DRENUT_MISS_CENSUS=ON build, run the search on them, then
+       post_codegen and the Switch build. The first search takes about an hour, nearly all of it the machine's.
+     - Then edit the predictor to fit this game: the search alone is not enough (the user, 2026-12-13). Its kinds of rule were made for
+       Katamari's code patterns, and this game walks its data its own way. `python tools/miss_left.py` lists what the limiting thread
+       still waits for and the pattern behind each wait. Read those functions, change or add kinds of rule that match them
+       (tools/prefetch_ahead.py, miss_replay.cpp and prefetch_tune.py, each with its test), search again, and repeat until as many
+       waits as possible are gone: the guide's "Fitting it to a game's patterns" has the table of patterns, the steps and when to stop.
+     - Keep the rules, and each new kind, only if a console A/B, two runs of each build, shows the limiting thread's CPU time over the
+       whole scene falling by more than two runs of one build differ. A kind that works goes to the base with its test.
    - Game-code batch 1's per-game data (docs/game-code-ideas.md; its ideas are on in the base and read these
      files, each optional: without one its ideas change nothing). Make each from this game's own runs:
      - The counted run: a PC run of the scenes this port measures with `--banjo_hot_count=true`, then
@@ -540,9 +578,13 @@ The work, in order
    the tree changes between the training race and the final build; a fix found after training means a new training run.
    That includes BLUR_FPCR_ONE_MODE: the profile is trained with the setting the build ships with. Before a release
    goes on GitHub, remind me of this step (Rules).
+   The instrumented and the optimised build need their sources at the same path (docs/building.md, section 4): built on
+   another PC or in another folder, the profile is dropped without a word. Run tools/pgo_profile_check.py on the
+   optimised build.
 10. A package for my console by <STOP_TIME>:
    - the NRO
-   - renut.toml with the shipped settings
+   - renut.toml with the shipped settings (prototype_report_seconds = 0 for players: no 10 s report, which the game
+     thread builds)
    - renut_play.toml with the diagnostics off
    - renut_ab.toml with 30 s halves and a do-nothing control target
    - the ELF and a source snapshot, so a console profile maps to source lines

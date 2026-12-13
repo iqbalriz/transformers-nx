@@ -538,6 +538,29 @@ copy or float rewrite), so the NaN-sign class already known, not a change of the
 | `renut_fxaa_copy` 4, `renut_fsr_masked` | The masked forms: slower (FXAA 2.40 ms, FSR 5.07) |
 | `renut_diag_bench_cycle` ("") | A console A/B tool |
 
+## 22. ds2-nx 0.0.6 / 0.0.7 (port 735)
+
+| Key | Why off |
+|---|---|
+| `xam_region_from_language` | A console's region is its hardware's; a game may change more than its text by region (50 Hz modes). Dark Souls II turns it on |
+
+## 23. LLVM BOLT (port 737)
+
+| Key | Why off |
+|---|---|
+| `RENUT_SWITCH_BOLT` (CMake) | A separate experiment: the NRO grows by its two reserves (176 MB) and only a BOLT pass uses the layout (docs/bolt-switch.md) |
+
+## 24. Three ports of 2026-12-12 (ports 739-752)
+
+| Key | Why off |
+|---|---|
+| `banjo_renut_heap_walk_every` (0) | 25-46 ms on the render thread with the malloc lock held, for a log line (port 744). 10 gives the heap's in-use figures every 5 minutes while a port's memory is looked at |
+| `RENUT_SUBMIT_RUN_DRAWS` (CMake, 6) | 14 gained 0.4-0.9 fps in one game, 30 lost 1.8 (port 745): a port whose drawing thread limits the frame measures it |
+| `RENUT_HOOK_BISECT` (CMake) | A porting diagnostic (port 746) |
+| `input_switch_handheld_last` | For scripted console runs only (port 748) |
+| `renut_early_depth_shaders` (empty) | Only a port knows which of its shaders cannot discard (port 751). Worth a look when the GPU limits the frame and a world shader with a clip of its own is the heaviest |
+| `renut_ms_resolve_draw` | No gain on the console: in Katamari at 4x the drawn colour resolves cost 0.875 ms a frame against the 2D engine's 0.375 (2026-12-12, A/B 613), and 11 of 27 checks had up to 610 of 921,600 texels off by 1 of 255 (port 752). It is off by default in Fallout 3's port, its source, too. A game with many resolves a frame may measure it again |
+
 ## Keeping this page
 
 When a port reports that a key breaks its picture (with a comparison against the reference), its default goes to false

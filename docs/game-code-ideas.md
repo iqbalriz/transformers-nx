@@ -430,6 +430,147 @@ only; the poison run showed the guard's artifacts seen before and one new of the
 nested call's dead registers, and straight to the copy in the copy's; nothing is poisoned in a normal run).
 Ryujinx: 60 fps into the save menu, the picture right.
 
+## Batch 3: 39 ideas (the user, 2026-12-13: "work on a batch of another 100 codegen improvements"; ended the same day at the user's word)
+
+Batch 2 was given up (branch batch2-parked). Batch 3 starts from better measurements than batch 1 had, and they moved it:
+
+- **Exact run counts.** Every instruction of the PGO + LTO build, counted on the console by a BOLT-instrumented build
+  (docs/bolt-switch.md): 6.1e11 instructions of game code in 24 minutes of title and demos, 7.35e11 with the hand natives.
+- **The A57 model.** Those blocks through llvm-mca: 70 % of the core's cycles wait on dependence chains, not on the width;
+  a fifth of them are the XDK's dot products and the shuffles around them.
+- **Where the console's samples are** (the release build, CPU at 1963.5 MHz): 59 % of the main thread's at loads, 12 % at
+  stores, 11 % integer, 10 % floating point. About twenty loads alone hold 30 %: the game waits for memory.
+- **A cache-miss census** (idea 173, below), which says which pointers those loads follow and what would have fetched them.
+
+| # | Idea | What it does here |
+|---|---|---|
+| 146 | Dot products merged into vectors whatever register holds them (`tools/dot_merge.py`) | The XDK's matrix code makes each element as a broadcast dot product and merges four. `vec_dp_merge.py` needs the registers dead and matched none of Katamari's 5,632; here the products stay in a temporary and the compiler drops the sums nothing reads: 1,146 pairs, 15 quads |
+| 147 | The hand natives' matrix products without the transposition and the pairwise adds (`rex/ppc/vec_matrix.h`) | A row of the product is four multiplies and three adds of whole lanes, the same products and sums in the same order: three chained products 308 -> 107 modelled cycles; the transform chain's 480 pairwise adds -> 60 |
+| 148 | The natives' signalling-NaN tests on whole vectors | 2.8e9 lane moves to integer registers gone |
+| 149 | Idea 147's form found in generated code: the lanes of every register followed through the transposing merges | 396 matrix rows; `if`s, `else`s, `#if` parts and plain blocks in between are read through |
+| 159 | Unaligned vector loads (lvlx, lvrx, vor) whose two addresses are in different registers as one load (`tools/vec_unaligned_loads.py`) | `tools/guest_values.py` follows the integer registers as symbols through the whole function, loops included: 797 more loads than port 438's 452 |
+| 160 | Store cards: each store tests its own address, no card run, no flush at calls and returns | Counted: 8.2 G range tests for 14 G stores, seven in ten on a page whose card is never read; 11.4 % of all instructions |
+| 162 | Five passes over the machine copies saw none of their roots (the line opens with `BANJO_HOT_ROOT_SPEC` since batch 1) | Card groups: 26,658 stores share 5,385 checks (11,590 shared 2,816); vector copies as bytes 6 -> 530; stack round trips forwarded 302 -> 1,074 |
+| 163, 164, 195 | The page test as one compare with an encodable constant, made once, not ahead of a page compare | `lsr; cmp #0x7f, lsl #12; b.cc` |
+| 168 | No test of the flush mode in front of vector code: with the one mode every guest thread sets it at its start | 0.9 G tests |
+| 169 | The guest clock (mftb) read inline: one cache line of shared state, no call | 3,700 reads a frame |
+| 173 | The cache-miss census: a PC build (`RENUT_MISS_CENSUS`) with the Switch's caches modelled under every guest access, each miss charged to the load that fetched the pointer (`app/src/cpu/miss_census.h`, `tools/miss_report.py`) | Katamari's object list is walked several times a frame and lies 1,840 bytes apart, always: 26 % of the misses a stride prefetcher does not cover are behind one `lwz r31,1500(r31)` |
+| 174-177 | What a pointer's target is about to miss, asked for ahead (`tools/prefetch_ahead.py`): the object a fixed distance on, the array's entry further on, the list's next node, or the target's own lines together | The rules come from the census (`miss_report.py --rules`), a game's own file (`app/src/cpu/hot/prefetch_ahead.txt`); nothing without it. The biggest single gain of the batch ("What the prefetches taught", below) |
+| 197 | Prefetch through an array's entries: rule `via <step> <field> <offsets>`, the next entry's pointer at <field> followed, its line asked for a visit earlier | Found where a pointer's own place is a fixed field of an array's entry |
+| 203 | A visit's lines split by the A57's miss buffers (`2032f`): the first needed into the L1, the rest into the L2 only | Samples on prefetches 7.1 -> 3.1 % of the main thread |
+| 204 | The census as a timing model (`app/src/cpu/miss_model.h`): the window, six line fill buffers, lines on their way, chains of pointers; what is counted is the time a thread stands still | Fitted to five builds on the console: the main thread's time to 0.2 % of a core ("How good the model is", below) |
+| 205 | Console samples named by guest instruction (`tools/console_waits.py`, CMake `BANJO_SWITCH_GAME_LINES`) | Found idea 207 |
+| 206 | Traces of the game replayed through that model with any rules (`tools/miss_replay.cpp`, a second a set), and the rules searched for by themselves (`tools/prefetch_tune.py`) | "Tuning a game's prefetches", below |
+| 207 | The interlocked loops (`lwarx; addi; stwcx.; bne-`: reference counts, locks) as one exclusive load and store, the line asked for to be written (`tools/interlocked.py`, `rex/ppc/interlocked.h`) | 3,732 adds and 28 exchanges, nearly every lwarx loop of the game; 3 to 4 % of the draw thread's samples were on them |
+| 208 | A walk's own next lines (rule `ahead`), for any plain load | Most of the search's rules are these |
+| 215 | Stores that change nothing are not made (`tools/silent_stores.py`): the census counts how often each store finds its value in place; at a game's list of those the word is compared first | 69 % of the stores' L2 misses are at such stores; a loop that clears a flag in every object (99 % already clear) 2.15 -> 1.56-1.70 % of a core |
+| 222 | The text loops (181 to 183) look at eight bytes in place; what goes on from there, strlen and memcmp are one function each | 81 % of 100 million compares end within three bytes (a search through a table of names): the loop pasted into 779 places cost the large functions around them registers for nothing |
+| 223 | A guess into a page that is only not mapped in its view maps it, and the report counts the guesses that fault | 1,000 to 4,400 faults a second gone; draw thread about -9 -> -11 % |
+| 227 | Rules along a path of two or three pointers from an array's entry (`path2`, `path3`) | The search takes few; nothing that shows alone |
+| 230 | One test of the address view for all lines of a target, not one a line | Two to three instructions fewer for each further line of every rule |
+| 218 | The search leaves out the threads that hardly wait and keeps the traces loaded | Four times as fast |
+| 179 | A float spread over a vector (lvlx, vspltw) as one word load | 283 |
+| 181-185 | The compiler's inlined strcmp, strlen, memcmp, memcpy and strcpy loops eight bytes at a time (`tools/byte_loops.py`) | 1,629 loops; the loop stays and makes its last turn itself, so its registers and its way out are its own |
+| 189 | A float store swaps its bytes into a register of its own | Tied to the value's, GCC copied a value used again first: `fmov s, s`, 0.28 % of all instructions |
+| 190 | The hand natives' barriers that kept arithmetic on its side of a flush-mode switch, empty where there is no switch | 99 % of the game code's vector register copies were theirs; with 147 and 188 the transform chain went from 4,359 instructions to 2,961 |
+| 188 | The hand natives leave the registers something reads after them (`tools/hand_live_out.py`, the whole-program liveness) and no dead stack frame | The transform chain -14 % instructions, the box test -30 %; the box test's matrix from the registers instead of through the stack (a 16-byte load of two 8-byte stores waits on the A57) |
+
+### What the prefetches taught (console, 2026-12-13)
+
+1. **Count exact byte offsets, not lines.** Objects 1,840 bytes apart lie on 64-byte lines in four different ways; an offset
+   rounded down to 64 asks for the line before the one the game reads more often than not.
+2. **Only loads.** The A57's store buffer hides a missed store; a prefetch of it waits for one of the few miss buffers, and the
+   wait shows on the `prfm` itself. A loop that only writes (11 accesses a turn) got slower, 19 entries ahead too (build B5:
+   3.7 % of the main thread on that one prefetch, nothing saved). But a load that follows a missed store onto the same line
+   waits for it, so it counts as a miss.
+3. **The A57 has six line fill buffers, and a prefetch that finds them full waits.** Seven lines asked for at once at each object put
+   7.1 % of the main thread's samples on prefetches, ten put 11 % there. The lines an object needs first go into the L1, the others into
+   the L2 only (`f`, idea 203): 3.1 %, and 4 % less time in the thread.
+4. **A rule inside a function that a hand native replaces never runs.** `REX_PF_SITE_<address>` hands it to the native.
+5. **A guess must not be able to do harm.** `list`, `array` and `via` read a word the game has not read yet. Build B7 ended two minutes in:
+   an array's entry behind its last one held 0xFFE2C3A2, and its field was read. Now a guess is followed only where a guest object can
+   lie (aligned, 0xA0000000 to 0xFFCFFFFF), and its load is in a table the Switch's exception handler knows (`rex_spec_load`,
+   `SkipSpeculativeLoad`): if it faults it gets 0, nothing is committed and the program goes on. And a fault is dear: in builds B8 and B9
+   1,000 to 4,400 guesses a second met a page that was there but not mapped in that view, each a way through the kernel, and ate some
+   of what the rules saved the draw thread. The handler maps such a page now, so it happens once; the report
+   (logs/rex/rex_profile.log, "look-aheads' reads") says which load's guesses still fault. The first frame makes one such read on
+   purpose and logs it ("[prefetch] a look-ahead's read where nothing is"). The PC reads no guess at all.
+6. **What the last walk had there does not pay,** though seven to nine of ten pointers come again in the same order: a table by
+   node (32 KB) missed the cache as often as the nodes; a record of the order, edited as the list changes, cost 12 % of a
+   core on a draw list that reorders; the order alone saved less than its upkeep. Taken out. (228, later the same day: a log that
+   is only written at its end and read back a round later, for the loads no fixed distance reaches. No gain that shows either: 228 below.)
+
+### Tuning a game's prefetches (any game, on the PC)
+
+The guide for a port, with every command: [memory-predictor.md](memory-predictor.md). In short:
+
+1. A census build: `cmake -DRENUT_MISS_CENSUS=ON` in a PC build folder of its own, the Switch's processed `app/generated`. Run it
+   with `--banjo_cpu_enhancements=false` (the copies are not counted) to a busy place in the game; it runs at a few frames a second.
+2. `touch logs/miss_trace.go` beside the program: some seconds later `logs/miss_trace_1.bin` holds 36 million accesses (432 MB).
+   Two or three at different places, the last one for the test.
+3. `clang++ -std=c++23 -O3 -static -Iapp/src tools/miss_replay.cpp -o miss_replay.exe`, then
+   `python tools/prefetch_tune.py trace_1.bin trace_2.bin trace_3.bin --sites logs/miss_trace_sites.txt --gen app/generated --raw
+   <the raw generated code> --replay miss_replay.exe --out app/src/cpu/hot/prefetch_ahead.txt` (half an hour on 16 threads).
+   It prints what the rules are worth on the trace the search did not see.
+4. `tools/post_codegen.py`, the Switch build, and the console has the last word.
+
+**How good the model is.** With 10 lines on their way into the L1, 8 into the L2, 160 cycles for a trip to the memory, a window
+of 16 accesses and 6 of the L2's 16 ways for the game, it says for the main thread, in % of a core:
+
+| | no rules | B4 | B5 | B6 | B8 |
+|---|---|---|---|---|---|
+| console | 30.5 (estimated) | 27.0 | 27.2 | 25.9 | 25.2 |
+| model | 30.5 | 26.9 | 27.3 | 26.0 | 25.1 |
+
+Of the draw thread it promises too much (B8: -13 %; the console: nothing that shows over the noise). There the rules do empty the loads
+they aim at (two loads of one function 0.86 -> 0.22 % of a core), but most of that wait moves into the look-ahead's own reads.
+
+### What is universal, and what the write checks cost (console, 2026-12-13)
+
+Plain builds, CPU 1963.5 / GPU 691.2 / memory 2733 MHz, handheld. CPU seconds of each thread over 190 s of the title's attract loop, from just
+before its first gameplay demo to just after its third, the title screens between them included:
+
+| Build | Main thread | Draw and job thread | All threads |
+|---|---|---|---|
+| A, before batch 3 (two runs) | 76.8, 75.7 | 56.5, 56.4 | 181.1, 179.1 |
+| U, the universal ideas alone: no prefetch rules, the hand natives' 147, 148 and 188 off; before 207 and 215 | 71.0 (-7 %) | 52.5 (-7 %) | 167.9 (-7 %) |
+| B4, the first rules that held | 59.7 (-22 %) | 51.0 (-10 %) | 155.8 (-13 %) |
+| B6, the lines split between L1 and L2 (203) | 56.8 (-25 %) | 52.4 (-7 %) | 154.8 (-14 %) |
+| B8, rules found by the search (206), interlocked loops (207), safe guesses | 55.5 (-27 %) | 51.8 (-8 %) | 151.7 (-16 %) |
+| B9, the search with the fitted model, silent stores (215) (two runs) | 54.9, 54.2 (-28 %) | 51.9, 51.0 (-9 %) | 153.8, 150.1 (-16 %) |
+| B9f, the guesses' pages mapped at the first fault | 55.5 (-27 %) | 50.3 (-11 %) | 150.7 (-16 %) |
+| B11n, rules along paths (227), one view test a target (230), the text loops (222) (two runs) | 54.8, 54.2 (-28 %) | 50.6, 50.4 (-11 %) | 150.5, 149.6 (-17 %) |
+| B11, the same with 20 learned rules (228, 229) (two runs) | 53.6, 54.8 (-29 %) | 49.7, 50.4 (-11 %) | 147.9, 151.1 (-17 %) |
+
+- **Two runs of one build are up to 2.4 % apart** on the main thread, and from B8 on all builds lie within that. The renderer's code is the same in all of them, and its
+  thread lies between 0 and +5 % of A's, by where the linker put it. No change of a per cent or two can be judged from one run.
+- **A first version of this table was wrong.** It took CPU milliseconds a frame from the 10 s reports that lay wholly inside a demo (-30 % on the main thread, -13 % on
+  the draw thread for B9f). A demo's load runs from 6.4 to 9.6 ms a frame, so what such a report says depends on where in the demo it falls: the same
+  file, started some seconds later, read +3 % on the main thread and +4 % in all. Whole scenes only.
+- A limit test, build N (B5 without a single store card; the renderer then hashes what the cards told it, render thread +61 %): the main
+  thread 2 to 3 % lower, nothing elsewhere.
+- The hand natives are Katamari's alone and do not count for the batch (the user: no hand-written natives).
+- Samples of build B8's main thread: 75 % at loads and stores, 15 % at all arithmetic together. What is left to win is memory.
+- **A limit test first.** Build N has the store cards' whole cost taken out, and it is worth 2 to 3 % of the main thread and
+  nothing elsewhere, though the cards were 11 % of the instructions: the processor does them while it waits for memory. The
+  ideas for cheaper cards (161: marks at a loop's exit; 165: fewer tests) could not have paid and were dropped unwritten.
+
+- Waiting for *code* is real too: samples pile up on the last and first instructions of a 64-byte line and at function entries, about
+  12 % of the draw and render threads and 6 % of the main thread. But it is spread over hundreds of functions, half of it in the
+  renderer and the system's code, and 9 MB less code (build N) changed nothing: no idea for the generator in it (219, dropped). Nor in the registers the compiler runs out of (5 % of the
+  instructions are accesses to its stack, 1 % in inner loops: 221), the calls through pointers (nine instructions each: 225) or
+  the second swap of a word (0.8 %: 224).
+
+Tried on the console without a gain, left behind a switch: 228 and 229, the learned rules (`log`, `logat`; [memory-predictor.md](memory-predictor.md)): the pointers of a load
+written down in the order of the visits and read back a round later, 80 to 100 % right up to eight visits ahead. The model said -2.7 % for the main thread, the console -0.6 %
+(two runs of each build).
+
+Dropped: 150 (the vector compares' record form: port 71 has it), 178 (the remembered orders, above; before that: one transposition shared by several rows: no
+instance), 180 (cards shared between registers that point into one object: 10 of 3,771 in straight code), 187 (the double
+byte swap where a word is used as 32 and as 64 bits, 0.7 %: the compiler's own doing, an opaque swap loses more), 167 (the
+address mask of vector accesses to the stack: a fifth of them, 0.1 %), 161 and 165 (build N, above), 198 to 201 (the C runtime's fill, copy
+and search loops eight or sixteen bytes at a time: they run 0.1 % of the accesses here).
+
 ## What the other ports found (2026-12-09)
 
 Read before each batch, so an idea another port measured as no gain is not tried again: blur-nx, sasrt-nx, ssasr-nx

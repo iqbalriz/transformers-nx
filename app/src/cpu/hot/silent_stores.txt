@@ -1,0 +1,2 @@
+# Stores that mostly find their value in place (tools/silent_stores.py), from a cache census of this game.
+# transformers-nx: empty until this game's own cache census (Katamari's stores taken out).

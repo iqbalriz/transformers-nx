@@ -1,0 +1,2 @@
+# Prefetch rules (tools/prefetch_ahead.py), found by tools/prefetch_tune.py on a trace of this game.
+# transformers-nx: empty until this game's own cache-miss census (docs/memory-predictor.md; Katamari's rules taken out).

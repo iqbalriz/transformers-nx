@@ -1,6 +1,7 @@
 #pragma once
 #include "profiler/banjo_pc_profiler.h"
 #include "banjo_pgo.h"
+#include "renut_bolt.h"  // renut-ultimate (2026-12-11): a BOLT-instrumented NRO's counter dumps
 #include <rex/filesystem.h>
 #include <rex/platform.h>
 #include <rex/rex_app.h>
@@ -310,6 +311,8 @@ public:
 #endif
         // The PGO-instrumented build (BANJO_PGO=generate) saves its counts to pgo/ every 2 minutes (nothing otherwise).
         banjo::pgo::Start();
+        // A BOLT-instrumented NRO (docs/bolt-switch.md) saves its counters to bolt/ the same way (nothing otherwise).
+        renut::bolt::Start();
         // Port 395 (Gears-NX): the runtime census's "[census]" lines come with Renut's 10 s line, which the emulated GPU
         // (banjo_renderer = "emulated") never runs: with Renut off and banjo_diag_runtime_census on, a thread of its own
         // reports them every 10 s (CG-13's census of a game on the emulated GPU).
@@ -332,7 +335,10 @@ public:
 
     // The PGO-instrumented build saves its counts when the game loses focus (HOME menu): it may be closed from there.
     void OnWindowFocusChanged(bool focused) override {
-        if (!focused) banjo::pgo::DumpNow();
+        if (!focused) {
+            banjo::pgo::DumpNow();
+            renut::bolt::DumpNow();
+        }
     }
 
     void OnShutdown() override {
@@ -363,6 +369,7 @@ public:
 #endif
         renut::mnk::DetachWindow();
         banjo::pgo::Stop();
+        renut::bolt::Stop();
     }
 
     // A game_root folder next to the executable is used when no path was given.

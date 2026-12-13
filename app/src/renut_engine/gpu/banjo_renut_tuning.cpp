@@ -83,10 +83,12 @@ REXCVAR_DECLARE(int32_t, banjo_background_compile_core);
 // full at times and audio stuttered; they run on banjo_background_compile_core again.
 // Port 681 (prototype-nx, 2026-12-09, the renderer's report on the game thread: 3.1 ms on average, 15 ms at worst):
 // the seconds between the renderer's reports in the log; 10: as before.
+// Port 744 (prototype-nx r111, 2026-12-10): 0, no report at all, nor the per-draw counts only it reads.
 REXCVAR_DEFINE_INT32(prototype_report_seconds, 10, "Banjo/Renut",
-                     "Port 681 (prototype-nx): seconds between the renderer's reports in the log (the [renut] N s lines "
-                     "and the ones with them; built on the game thread). 10: as before; a shipping config can say 60")
-    .range(10, 600)
+                     "Ports 681 and 744 (prototype-nx): seconds between the renderer's reports in the log (the [renut] "
+                     "N s lines and the ones with them; built on the game thread), 10 at least. 10: as before; 0: none, "
+                     "nor the counts they read (a release's choice)")
+    .range(0, 600)
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(banjo_system_core_compiles, false, "Banjo/Threads",
                     "When the process has the system core (four cores granted, banjo_system_core 1 or 2): the uam "
@@ -1614,6 +1616,7 @@ const char *AbName(int target) {
   case 610: return "the setters' switches and globals from one cache line (renut_setter_hot_line)";
   case 611: return "the draw push's switches from one line, the tile twin hook only when armed (renut_push_hot_line)";
   case 612: return "the drawing device's slot and bytes from the setter line in DeviceAt (renut_setter_device_cached)";
+  case 613: return "the multisampled colour resolves drawn, not the 2D engine's (renut_ms_resolve_draw, port 752)";
   default: {
     // sasrt-nx (2026-11-08): the GPU round's items (sasrt_gpu_round.h: 90 and up).
     const char *name = sasrt::gpu_round::AbName(target);
@@ -1820,8 +1823,11 @@ void StatsGameFrame() {
     }
   }
   const double since = std::chrono::duration<double>(now - g_stats.last_report).count();
-  static const double report_seconds = double(std::clamp(REXCVAR_GET(prototype_report_seconds), 10, 600));  // port 681
-  if (since < report_seconds)
+  static const double report_seconds = [] {  // port 681; port 744: 0, none
+    const int s = REXCVAR_GET(prototype_report_seconds);
+    return s <= 0 ? 0.0 : double(std::clamp(s, 10, 600));
+  }();
+  if (report_seconds <= 0.0 || since < report_seconds)
     return;
   // blur-nx (2026-11-17, the Renut audit's #31, a census): this report is built on the game thread at its Swap (the
   // Game Master in Blur), under g_stats.mutex; how long it takes is logged at its end (the next report says the last).
@@ -3649,10 +3655,20 @@ REXCVAR_DEFINE_INT32(banjo_tlb_test_s, 0, "Banjo/Diagnostics",
 
 #if REX_PLATFORM_SWITCH
 extern "C" void RexGmLatencyTest(void (*emit)(const char*));
+extern "C" uint32_t RexSpecLoadSelfTest(void);  // sdk/src/core/exception_handler_switch.cpp
 #endif
 
 void BanjoTlbTestTick() {
 #if REX_PLATFORM_SWITCH
+  // Game-code ideas 174 to 177: the look-aheads of the prefetch rules read through guesses; one that cannot be read has to
+  // give 0 and nothing else. Tried once, on purpose, at the first frame.
+  static bool guessed = false;
+  if (!guessed) {
+    guessed = true;
+    const uint32_t v = RexSpecLoadSelfTest();
+    if (v == 0) REXLOG_INFO("[prefetch] a look-ahead's read where nothing is: 0, and the program goes on (as it should)");
+    else REXLOG_ERROR("[prefetch] a look-ahead's read where nothing is gave {:08X}: the exception handler did not take it", v);
+  }
   const int32_t seconds = REXCVAR_GET(banjo_tlb_test_s);
   if (seconds <= 0) return;
   static const auto first = std::chrono::steady_clock::now();
