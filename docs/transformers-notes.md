@@ -1736,3 +1736,32 @@ with the CPU free, the counted PC run and indirect census for batch 1's per-game
   port 698's limiter (off by default, as before).
 - Not done: a console run, a PGO retrain on this tree (the copies changed: PGO 5's profile no longer matches it all),
   the installer for the base's shared LSFG folder.
+
+## The base's ports 734-757 merged (ultimate-732, 2026-12-13, the user: "pull again and merge then check it")
+
+The base from 1b8b23c8 to c6a1beaa (241 files): ds2-nx's audio hooks and region key (off), natives until 10 % of the
+limiting thread in the prompts, LLVM BOLT for Switch NROs (off), the exception entry next to crt0, Project G.E.C.K.'s and
+blacklight_reswitch 1.2.1's fixes (frame caps that do not divide 60 run by the limiter's timer; LSFG's 25 x2 / 20 x2
+paced by the game's limiter; LSFG off on compressed swap images; room for LSFG's compute jobs), natives/ (every port's
+hand natives, reference code, not built), game-code batch 3 and the memory predictor (merge 426ac890, its resolutions
+in its message). Neither uam nor the code generator changed; the DKSH cache tag is the same (uam110-sw8-bnx7), so the
+console's and the installer's caches stay good.
+
+- Katamari's data came in again: app/src/cpu/hot/prefetch_ahead.txt (48 rules) and silent_stores.txt (11 stores), by
+  Katamari's guest addresses: emptied until this game's own censuses (docs/memory-predictor.md).
+- Defaults: banjo_renut_heap_walk_every 10 to 0 (port 744); new keys that could change the picture are off or empty;
+  display_sync_timed_caps and renut_lsfg_low_latency on (fixes); ssasr_present_uncompressed is true by default, so
+  port 750's condition for LSFG holds.
+- Nothing of this port's lost (each line this branch added over the base at 733, looked for in the merged files).
+- PC: codegen and post_codegen (batch 3; 0 prefetch rules, 0 silent stores; 418 copies; the cap test OK), build 0
+  errors. `verify_m757`: 0 differences, 412 of 418 copies, 588.4 M calls; self-checks 0 differences. `poison_m757`:
+  plays into the first level at 60 fps, the same two root-exit reports as before (sub_822AD7F0 XER, sub_82210FA0 r4).
+- **Ryujinx stopped 35 s in** (`emu_m757`, `emu_m757_lsfg`: "Invalid memory access at 0x625A00000", PC in
+  RexSpecLoadSelfTest): batch 3's start-up self-test (banjo_renut_tuning.cpp BanjoTlbTestTick) makes a load where
+  nothing is mapped on purpose and counts on the SDK's exception handler to give 0; Ryujinx does not hand that fault to
+  the program. It only matters to the predictor's look-aheads, and with no rules there are none: the test now returns
+  without the read when the rex_spec_load table holds only its own entry (sdk/src/core/exception_handler_switch.cpp),
+  and the log says so. A hand-off item for the base (any port with rules still stops in Ryujinx at the first frame).
+- Switch (60,389,628 bytes, e0d76557...): `emu_m757b` (600 s, LSFG off) 0 errors, gameplay, the captures as before;
+  `emu_m757b_lsfg` (300 s, 25 x2) 0 errors, gameplay, 25.0 real / 49.9 shown fps (port 742's pacing holds the game at
+  exactly 25).
