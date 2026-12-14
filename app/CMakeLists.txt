@@ -1569,7 +1569,16 @@ if(REXGLUE_PLATFORM_SWITCH)
             if(NOT _renut_hot_result EQUAL 0)
                 message(FATAL_ERROR "RENUT_HOT_DATA: ${_renut_hot_text}")
             endif()
-            string(REPLACE "${CMAKE_MATCH_0}" "-T ${_renut_hot_out}" _renut_specs "${_renut_specs}")
+            # transformers-nx (2026-12-14): GCC splits a specs line at spaces, so a build folder with one ("E:/Ports/Xbox
+            # Recomp/...") broke the link ("cannot open linker script file E:/Ports/Xbox"). The link runs in the build
+            # folder (Ninja), so there the script goes by its bare name; a folder without spaces keeps the base's form.
+            # (The -T match is kept first: the MATCHES test below sets CMAKE_MATCH_0 again.)
+            set(_renut_hot_old "${CMAKE_MATCH_0}")
+            set(_renut_hot_ref "${_renut_hot_out}")
+            if(_renut_hot_out MATCHES " ")
+                set(_renut_hot_ref "switch-hot.ld")
+            endif()
+            string(REPLACE "${_renut_hot_old}" "-T ${_renut_hot_ref}" _renut_specs "${_renut_specs}")
             file(WRITE "${CMAKE_BINARY_DIR}/switch.specs" "${_renut_specs}")
             set_property(TARGET renut APPEND PROPERTY LINK_DEPENDS "${_renut_hot_out}")
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/config/hot_data.txt")

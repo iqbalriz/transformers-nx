@@ -1,2 +1,49 @@
 # Prefetch rules (tools/prefetch_ahead.py), found by tools/prefetch_tune.py on a trace of this game.
-# transformers-nx: empty until this game's own cache-miss census (docs/memory-predictor.md; Katamari's rules taken out).
+# transformers-nx (2026-12-14): from census_m766 (PC, three recordings of the open world, the third the test set; docs/transformers-notes.md "The memory predictor for this game"). 47 lines on 32 loads; 822F4C28 (lwz r31,4(r31), its own base) is not taken by prefetch_ahead.py, so 31 loads have rules.
+822F5C9C ahead -256    # : without it +2.91 % of the cycles
+822F1A28 array 204 44    # : without it +1.31 % of the cycles
+822DDEF8 ahead 160f    # : without it +0.73 % of the cycles
+8222AB4C ahead -256f    # : without it +0.29 % of the cycles
+821DCAE8 via 4 4 185 48    # : without it +0.28 % of the cycles
+822F4954 lines 556    # : without it +0.25 % of the cycles
+821DCAE8 path3 8 4 0 8 12 50    # : without it +0.23 % of the cycles
+822F6040 ahead 384    # sub_822F5EE8 lwz r10,184(r11): without it +0.20 % of the cycles
+821C6F60 array 8 16    # : without it +0.18 % of the cycles
+822F4C28 lines 84    # : without it +0.18 % of the cycles
+821DCAE8 via 8 8 116f    # : without it +0.18 % of the cycles
+821DCAE8 path2 12 4 0 8    # : without it +0.17 % of the cycles
+8229485C lines 104 216f    # : without it +0.15 % of the cycles
+822F5E20 ahead 192    # : without it +0.15 % of the cycles
+821DCAE8 via 16 4 0    # : without it +0.14 % of the cycles
+822C04C0 ahead 96    # : without it +0.14 % of the cycles
+822F3ED0 ahead 116f    # : without it +0.13 % of the cycles
+821C8E00 ahead 384    # : without it +0.13 % of the cycles
+8212CF3C path2 4 8 4 2016 1216 848 764 636 1440    # : without it +0.12 % of the cycles
+82232184 list 20 0    # : without it +0.11 % of the cycles
+8212CF3C path3 4 8 4 1300 260f 280f 436f 612f 160f 336f 688f    # : without it +0.11 % of the cycles
+822DB248 ahead 192f    # sub_822DB238 lhz r11,320(r29): without it +0.10 % of the cycles
+82211E74 ahead 384    # : without it +0.10 % of the cycles
+822F6040 ahead 192    # sub_822F5EE8 lwz r10,184(r11): without it +0.09 % of the cycles
+822315D8 ahead 64    # : without it +0.09 % of the cycles
+82251874 ahead 192    # sub_82251818 lwz r8,8(r10): without it +0.07 % of the cycles
+821DCB1C lines 8    # : without it +0.07 % of the cycles
+822F4ED0 ahead 64    # sub_822F4E68 lwz r11,28(r5): without it +0.07 % of the cycles
+82251874 ahead 256    # sub_82251818 lwz r8,8(r10): without it +0.07 % of the cycles
+8221EA94 ahead -64    # : without it +0.06 % of the cycles
+822F4C14 lines 24    # : without it +0.06 % of the cycles
+822CD1A4 lines 202 136    # : without it +0.06 % of the cycles
+821DCAE8 array 20 4    # : without it +0.06 % of the cycles
+822F4ED0 ahead -64    # sub_822F4E68 lwz r11,28(r5): without it +0.05 % of the cycles
+821C8E00 ahead 96    # : without it +0.05 % of the cycles
+822DB248 ahead -256    # sub_822DB238 lhz r11,320(r29): without it +0.05 % of the cycles
+822CD750 lines 8 60f    # : without it +0.05 % of the cycles
+822F495C ahead 384f    # : without it +0.04 % of the cycles
+822F4B78 via 8 128 244f 260f 356f 52f 404f    # : without it +0.04 % of the cycles
+822F4954 ahead 64    # : without it +0.04 % of the cycles
+822B8250 ahead -64f    # : without it +0.04 % of the cycles
+822B8928 ahead 256    # : without it +0.03 % of the cycles
+822F4B78 array 12 128    # : without it +0.03 % of the cycles
+8212CF3C via 12 8 4    # : without it +0.02 % of the cycles
+822F3D74 ahead 190    # : without it +0.02 % of the cycles
+8212CF3C path2 8 8 4 1300    # : without it +0.02 % of the cycles
+821C9574 ahead 96    # : without it +0.00 % of the cycles

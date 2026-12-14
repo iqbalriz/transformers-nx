@@ -1765,3 +1765,53 @@ console's and the installer's caches stay good.
 - Switch (60,389,628 bytes, e0d76557...): `emu_m757b` (600 s, LSFG off) 0 errors, gameplay, the captures as before;
   `emu_m757b_lsfg` (300 s, 25 x2) 0 errors, gameplay, 25.0 real / 49.9 shown fps (port 742's pacing holds the game at
   exactly 25).
+
+## The base's ports 758-766 merged (ultimate-732, 2026-12-14, the user: "pull again latest ultimate base")
+
+The base from c6a1beaa to 225f7fa4 (merge 93bb2f20, no conflicts): NFSMW-NX's improvements (ports 758-763:
+the fourth core shared, off; faster kernel waits and semaphores, the overlay's own thread, off), the memory predictor's
+self-test key, game-code batch 4 (the runtime's busy variables on cache lines of their own, RENUT_HOT_DATA, on).
+app/config/hot_data.txt is the base's list of the runtime's own variables, not a game's, so it is kept as it came.
+
+- Defaults: renut_handover_min_texels 4096 to 4097; kernel_wait_fast, thread_semaphore_fast,
+  renut_fallback_groups_compared, renut_interval_memo_gate and renut_prefetch_selftest on; renut_marks_learn_most 16;
+  switch_overlay_own_thread off. Port 758's shared fourth core (`switch_thread_cores = "NAME=0xF@3"`,
+  `switch_overlay_own_thread = true`) is a candidate for this game's limiting main thread, but the base says its form
+  has not run on a console: a console A/B, at the user's word.
+- Nothing of this port's lost. The code generator did not change.
+- **The Switch link failed** ("cannot open linker script file E:/Ports/Xbox"): RENUT_HOT_DATA writes the build folder's
+  absolute path into switch.specs after -T, and GCC splits a specs line at spaces. app/CMakeLists.txt now writes the
+  script's bare name when the folder has a space (the link runs in the build folder); a folder without one keeps the
+  base's form. (A first try lost the -T match: an `if(MATCHES)` sets CMAKE_MATCH_0 again; the match is now kept first.)
+  A hand-off item for the base: RENUT_PIN_HOT_CODE's and RENUT_SWITCH_BOLT's `-T [^ ]*` patterns have the same limit.
+
+## The memory predictor for this game (2026-12-14, the user: the dev's note on docs/memory-predictor.md)
+
+Done as docs/memory-predictor.md says, on the 758-766 tree.
+
+- **Recording** (`census_m766`, app/out/pc_census, -DRENUT_MISS_CENSUS=ON, `--banjo_cpu_enhancements=false`, the census
+  input script): 50 min at 11-20 fps, three recordings of 453 MB each in the open world (Bumblebee's town, at 25, 37 and
+  49 min). The census build runs codegen and post_codegen itself, so the GEN copy was taken from that build's tree.
+  The recordings were deleted afterwards (game data's rule); the sites and silent-store tables stay in that folder.
+- **What there is to win** (`miss_left`, recordings 1 and 2): the main thread 1.68e8 cycles, 21 % of them waiting for
+  loads; the second thread 1 %. The top load, sub_822F5BD8 lbz r11,1(r4), is 14 % of the wait.
+- **Silent stores:** 45 (sub_822F18F0's stores lead, 94-100 % of them change nothing); 142 stores made conditional.
+- **Rules** (`prefetch_tune --earlier 250`): 47 lines on 32 loads. On the recording the search did not see: **11.6 %
+  of the main thread's cycles gone** (waiting 23 % to 11 %), 19 % more lines from memory, which the other threads pay
+  for. The first search stopped at writing its result (`--out` named the folder, not the file); its rules were taken
+  again with `--start`, and two more rounds added 4. 822F4C28 (lwz r31,4(r31), worth 0.18 % in the model) is not
+  taken by prefetch_ahead.py (its load writes its own base), so 31 loads have rules: a hand-off item, the search
+  should not offer what the writer refuses.
+- **Verify** `verify_pf1`: one difference, sub_822D50C8 r6 at the return (copy 0, original 0x8286b500). Without rules
+  its copy's skip mask was 0x18F8 (r6, r7, r12 dead at the return); with them 0x838. A rule moved earlier reads one of
+  those registers before the guest writes it, so reg_liveness counts them live: 22,122 fewer dead general-register
+  sites in all (296,259 against 318,381). The value only feeds a prefetch address, but it is a register difference, so
+  the copy is kept out (`# out:` in localized_bulk.txt; 417 copies). `verify_pf2`: 0 differences, 411 of 417 copies,
+  576.6 M calls; self-checks 0 differences. `poison_pf2`: 60 fps, the same two root-exit reports as before.
+- **Switch:** the NRO with the rules, app/out/switch/renut.nro (57,534,716 bytes, e21d7ced...), and one without them
+  for the emulator, app/out/switch-pfoff (-DRENUT_PREFETCH_AHEAD=OFF, 57,514,236 bytes): Ryujinx ends a program at the
+  first guess that fails. `emu_pf2` (600 s, LSFG off) 0 errors, gameplay, 37-42 fps, black captures at level loads only
+  (as `emu_m757b`); `emu_pf2_lsfg` (300 s) 0 errors, 25.0 real / 50.0 shown fps.
+- **Not known yet:** what the rules do on the console. The model counts waits, not time; the base's Katamari won 21 %,
+  PGR4 5 %. The console decides (docs/memory-predictor.md: each thread's CPU time over a whole scene, two runs per
+  build, with and without the rules), at the user's word.

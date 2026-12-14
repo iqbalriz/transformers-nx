@@ -164,6 +164,7 @@
 # out: 822D0108 verify_m732 / verify_m732b (PC, 2026-12-13, the base's ports 663-733 merged): r0 at the return copy=0x0000000000000000 original=0x00000000000001cc (3 passes in a row, the same in both runs); a register difference only, kept out rather than excused (the base's leaf-local scratch case, docs/game-code-ideas.md pass 4/5, not proven here)
 # out: 822D6080 verify_m732 / verify_m732b (PC, 2026-12-13, the base's ports 663-733 merged): r6 at the return copy=0x0000000000000000 original=0x000000000000000a (3 passes in a row, the same in both runs); a register difference only, kept out rather than excused (the base's leaf-local scratch case, docs/game-code-ideas.md pass 4/5, not proven here)
 # out: 822F48A8 verify_m732 / verify_m732b (PC, 2026-12-13, the base's ports 663-733 merged): r0 at the return copy=0x0000000000000000 original=0x00000000822eaa04 (3 passes in a row, the same in both runs); a register difference only, kept out rather than excused (the base's leaf-local scratch case, docs/game-code-ideas.md pass 4/5, not proven here)
+# out: 822D50C8 verify_pf1 (PC, 2026-12-14, the base's ports 758-766 merged and this game's first prefetch rules): r6 at the return copy=0x0000000000000000 original=0x000000008286b500 (3 passes in a row; the same in the poison run poison_pf1). Without the rules its skip mask left r6, r7 and r12 out (0x18F8); with them they count as live (0x838), because a rule moved earlier (prefetch_tune --earlier 250) reads one of them before the guest writes it. The value only feeds a prefetch address, but this is a register difference, so the copy is kept out rather than excused.
 82564B88 219 PC samples (pcprof1), 247 instructions, 15 direct callees
 8256F240 209 PC samples (pcprof1), 164 instructions, 2 direct callees
 822CC010 200 PC samples (pcprof1), 21 instructions, 0 direct callees
@@ -441,7 +442,6 @@
 82112470 0 console samples, 196 instructions, 12 direct callees, PGO 0.013 % of the arc activity
 82188F30 0 console samples, 816 instructions, 10 direct callees, PGO 0.013 % of the arc activity
 82111B38 0 console samples, 418 instructions, 8 direct callees, PGO 0.013 % of the arc activity
-822D50C8 0 console samples, 218 instructions, 4 direct callees, PGO 0.013 % of the arc activity
 8222BDC0 0 console samples, 86 instructions, 6 direct callees, PGO 0.013 % of the arc activity
 82154C58 0 console samples, 240 instructions, 11 direct callees, PGO 0.013 % of the arc activity
 8233B610 0 console samples, 190 instructions, 6 direct callees, PGO 0.011 % of the arc activity
