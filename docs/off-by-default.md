@@ -494,7 +494,7 @@ copy or float rewrite), so the NaN-sign class already known, not a change of the
 
 ## 17. pgr4-nx's fourth render-thread round (ports 704-708): the pin for now, and the measured-slower keys, off
 
-- `RENUT_PIN_HOT_CODE` (port 704, CMake, Switch only): OFF for now, at the user's word (2026-12-10: "don't bother with the pin for now"). pgr4-nx measured -8 % to -11 % on its render thread with it; tools/switch/renut_switch.ld holds pgr4-nx's plan with PGR4's sizes, so a game re-sizes it from its own ELF before turning it on (`python tools/switch/pin_plan.py --elf X.elf --target-elf X.elf --layout 12 --phases 0x400,0x3640,0x3540,0x18c0,0x1fc0,0x1d40,0x3a00,0x440,0x1040,0x2180,0x34c0,0x1a00 --write`).
+- `RENUT_PIN_HOT_CODE` (port 704, CMake, Switch only): OFF for now, at the user's word (2026-12-10: "don't bother with the pin for now"). pgr4-nx measured -8 % to -11 % on its render thread with it; tools/switch/renut_switch.ld holds pgr4-nx's plan with PGR4's sizes, so a game re-sizes it from its own ELF before turning it on (`python tools/switch/pin_plan.py --elf X.elf --target-elf X.elf --layout 12 --phases 0x400,0x3640,0x3540,0x18c0,0x1fc0,0x1d40,0x3a00,0x440,0x1040,0x2180,0x34c0,0x1a00 --write`). NFSMW-Renut with its own plan and profile (2026-12-11): render thread 22.7 -> 21.9 ms a frame in its heavy windows. The plan holds for one build: after a new PGO profile, or any change of the pinned functions, the link stops with "cannot move location counter backwards"; link once with libnx's own switch.ld, run pin_plan.py on that ELF, link again.
 
 | Key | What it does | Why it is off |
 |---|---|---|
@@ -560,6 +560,15 @@ copy or float rewrite), so the NaN-sign class already known, not a change of the
 | `input_switch_handheld_last` | For scripted console runs only (port 748) |
 | `renut_early_depth_shaders` (empty) | Only a port knows which of its shaders cannot discard (port 751). Worth a look when the GPU limits the frame and a world shader with a clip of its own is the heaviest |
 | `renut_ms_resolve_draw` | No gain on the console: in Katamari at 4x the drawn colour resolves cost 0.875 ms a frame against the 2D engine's 0.375 (2026-12-12, A/B 613), and 11 of 27 checks had up to 610 of 921,600 texels off by 1 of 255 (port 752). It is off by default in Fallout 3's port, its source, too. A game with many resolves a frame may measure it again |
+
+## 25. NFSMW-Renut's fourth core (port 758)
+
+Off at the user's word (2026-12-14). The two lines go together; without them the Switch build does what it did before port 758.
+
+| Key | What it does |
+| --- | --- |
+| `switch_thread_cores` = `"NAME=0xF@3"` (empty) | A heavy game thread may use every core and prefers the fourth, so it does not wait there behind the system and the audio. NFSMW 25.0 -> 27.7 fps by its author's numbers; here it has only been shown to run, its final form not yet on a console. For a game that a second heavy thread limits |
+| `switch_overlay_own_thread` (false) | Status Monitor's frame rate from a thread of its own, and the heavy thread off the fourth core for `switch_overlay_core_gap_ms` (20) every 500 ms, so that the number keeps moving |
 
 ## Keeping this page
 

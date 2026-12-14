@@ -571,6 +571,63 @@ byte swap where a word is used as 32 and as 64 bits, 0.7 %: the compiler's own d
 address mask of vector accesses to the stack: a fifth of them, 0.1 %), 161 and 165 (build N, above), 198 to 201 (the C runtime's fill, copy
 and search loops eight or sixteen bytes at a time: they run 0.1 % of the accesses here).
 
+## Batch 4: 26 ideas (the user, 2026-12-14: "work on a batch of 50 cpu codegen improvements, no improvements to the predictor or hand written natives only universal improvements"; "add more assembly in places"; from the middle on the shared runtime too; ended the same day at the user's word)
+
+Base ports 764 (the generated code) and 765 (the runtime). Everything is exact and on; each has a switch. Evidence: 36,000 console samples of
+the build before, every running instruction counted by the statement it came from (`tools/hot_arm_compare.py`), and the same samples
+by host function.
+
+| # | Idea | What it does here | Switch |
+|---|---|---|---|
+| 231, 232 | The stack pointer's arithmetic in 64 bits, its range and its alignment told to the compiler (`tools/late_forms.py`, `stack`) | Two ways to the same stack slot are one address again: instructions of the busy functions -0.9 %, their code -0.9 % | CMake `RENUT_STACK_RANGE`, `RENUT_LATE_FORMS` (environment); `RENUT_LATE_FORMS_CHECK` looks in a PC build whether the range holds |
+| 233, 249 | The text loops' shared halves in assembly that changes seven registers (`sdk/src/core/quiet_calls_switch.cpp`, `rex/ppc/byte_loops.h`) | A name search -9 % code; all -1.0 % | CMake `RENUT_QUIET_TEXT` |
+| 234, 245, 247 | A store's card test as a sign bit; the marking once, in assembly with an entry for each register; the compare-and-swaps' cards the same way | -3.4 %, code -2.1 % | CMake `RENUT_CARD_BIT_TEST`, `RENUT_QUIET_CARDS` |
+| 235, 236 | slw, srw, sraw as one 64-bit shift; cntlzw as CLZ | code -0.3 % | `RENUT_LATE_FORMS` |
+| 238, 239 | The guest clock's numbers on one line by one pointer, both products at once (`rex/chrono/guest_clock.h`) | -0.4 %; its busiest function -15 % cycles | - (the same counts: tools/tests/guest_clock_line_test.cpp) |
+| 244, 246, 248 | One call a site for an indirect call, the search shared; a promoted call's last branch out of line (`tools/indirect_calls.py`) | -5.5 %, code -12 % | CMake `RENUT_INDIRECT_SHARED`; `RENUT_LATE_FORMS` |
+| 250, 251 | A plain range test in two compares; the natives' card marks by the short test | - | - |
+| 252 | The second and third target of a promoted call hand over only what they read (`tools/reg_liveness.py`, `tools/localize_native.py`) | 4,287 register stores there were unfiltered | `RENUT_LOCALIZE_EXTRA_TARGETS=0` |
+| 253 | An interlocked add gives its old word and its sum out of one loop (`rex/ppc/interlocked.h`) | - | CMake `RENUT_INTERLOCKED_PAIR` |
+| 254 | Calls of tiny functions as their text in the machine copies (`tools/tiny_calls.py`) | 1,463 calls of 103 functions, a quarter of the busy functions' real calls; one in ten was to a function that only returns | `RENUT_TINY_CALLS=0` (environment), CMake `RENUT_TINY_CALLS` |
+| 261 | The two interrupt-level changes around every spin lock inline (`rex/kernel/level_imports.h`) | 255 sites, less code than the calls | with 254 |
+| 255 | A semaphore's count and its slow waiters in one atomic word (`rex/thread/semaphore_word.h`) | A wait that finds a unit, a poll that finds none and a release nobody waits for take no mutex | key `thread_semaphore_fast` |
+| 256, 257 | NtWaitForSingleObjectEx and NtReleaseSemaphore answered at the import when there is nothing else to do: one gate word holds every reason not to | Katamari's job system polls a semaphore 30,000 to 200,000 times a second, 58 % of the busy functions' kernel calls: ~700 instructions and ten atomic operations -> ~50 and three | key `kernel_wait_fast` |
+| 258 | Every declaration after rex/platform.h hidden on the Switch | No address table (GOT) in front of a variable of another file: one file 426 -> 6. It was 5 % of the render thread's samples and 1.3 % of the draw thread's. An LTO build does it by itself | CMake `RENUT_HIDDEN_SYMBOLS` |
+| 259 | The runtime's busy variables side by side, by who uses them (`tools/hot_data.py`, `tools/hot_data_ld.py`, `app/config/hot_data.txt`) | 713 variables that lay on some 440 cache lines in 9 KB; a variable one thread writes and another uses stays where it was (false sharing). Loads of globals were 15 % of the render thread's samples, 4 % of the draw thread's, 1 % of the main thread's | CMake `RENUT_HOT_DATA` |
+| 260 | The profiler's counters looked at before the call that adds to them | One call less a lookup in a release | - |
+
+All of the generated code's together: the busy functions' instructions -8.4 %, their code -18.5 %, all game code 38.2 -> 32.1 MB (-16 %), the
+NRO 78.5 -> 72.2 MB.
+
+**On the console** (Beautiful Katamari, handheld, plain builds, CPU 1963.5 / memory 2733 MHz, 2026-12-14): CPU seconds of each thread over the
+same 190 s of the title's attract loop with its three demos (the method of batch 3). The old build ran twice, each new one once; two runs of
+one build are up to 2.4 % apart. The GPU clock differed (it does not change these threads' work: the demos ran at 60 to 61 fps in every run).
+
+| CPU seconds | Before (two runs, GPU 691) | 231-251 (GPU 691) | 231-261, the import path shut (GPU 922) | All 26 (GPU 614) | Change |
+| --- | --- | --- | --- | --- | --- |
+| Main thread | 54.83, 54.24 | 53.71 | 52.15 | 51.85 | -4.9 % |
+| Draw thread | 50.59, 50.37 | 49.93 | 49.19 | 45.95 | -9.0 % |
+| Job thread | 9.73, 9.07 | 9.03 | 8.68 | 8.20 | -13 % |
+| All threads | 150.47, 149.61 | 148.40 | 146.34 | 140.95 | -6.1 % |
+
+The generated code's sixteen ideas of the second column give about one per cent, inside the noise, for 16 % less code. The runtime's ideas give
+the rest: the last column differs from the one before it only in the job system's polls going through the import's own path (handle lookups 40,000
+to 200,000 a second -> 2,000). In the third column they did not yet: the path waited for `kernel_handle_lookup_striped`, which is off by default; it no
+longer needs it. That run showed it in the profile's lookup count: look there first when a port gains nothing from idea 256.
+
+**Why so little for so much code.** Half of the main thread's samples are at loads of the game's own data, its own hand natives
+aside another 2.4 % at the runtime's. Instructions that go were mostly ones the core did while it waited. What is left to win in the generated
+code is small; a game's own rules for the memory predictor ([memory-predictor.md](memory-predictor.md)) go at the waiting itself.
+
+**Tried and dropped:** one byte swap for a value used as address and as number (GCC makes two; no gain by hand); r1 and r3 to r7 passed in registers
+between copies (+0.3 to +0.8 %); the context and the base handed back by a callee (+2.8 %); other ways to write the card test (the same
+code); float compares in single precision and integer to single without the double (GCC does both where it can see them); critical sections
+and spin locks inline at their sites (+0.3 to +0.6 % code, too rare to show); the 360 compiler's fabsf through memory as FABS (473 sites, no change).
+
+**Found on the way, not done:** two thirds of the link register's write-backs at a function's end (idea 93 proves one third) fail the proof because 92
+functions reached through pointers do not preserve it; if those are only C++ exception funclets, the rest can go too (about one per cent of the
+busy functions' instructions). Dead saves and back-chain stores are 2.4 % of them and stay: they are not exact to drop.
+
 ## What the other ports found (2026-12-09)
 
 Read before each batch, so an idea another port measured as no gain is not tried again: blur-nx, sasrt-nx, ssasr-nx

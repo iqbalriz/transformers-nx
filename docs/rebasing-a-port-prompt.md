@@ -9,7 +9,8 @@ the whole block into a new session. For a new port with no project yet, use
 
 A port that has already been rebased (its `docs\ultimate-sync.md` names the base commit it is at) does not need this
 prompt again: it takes the base's later ports with `tools/ult_port_sync.py --range <that commit>..<base commit>`
-([building.md](building.md), section 7).
+([building.md](building.md), section 7). **All of them, up to the base's newest commit:** no port is left out because it
+does not look important, and `--skip` is not for that.
 
 | Placeholder | What it is | Example (sa2-nx, Sonic Adventure 2) |
 |---|---|---|
@@ -42,6 +43,23 @@ sync tool. Then do the not-exact code generation work: run every census, and tur
 censuses clear. Our primary objective is the Switch port; the PC port is the intermediary step and the census machine.
 Work uninterrupted without stopping to ask me anything: make sensible decisions, write them down, and keep going. Do
 the work in this main session (no subagents). When the work below is done, report (the end of this prompt).
+
+TAKE EVERY COMMIT OF THE ULTIMATE BASE. Merge everything, from its first commit to its newest one, even what does not
+look important. This is a rule, not a suggestion:
+- Never pick among the base's commits. A fix for another game, a tool, a test, a document, a switch that is off, a change of
+  a few lines, something that "does not apply to this game" or "brings nothing here": all of it comes in. Later commits
+  build on earlier ones, and what looks unimportant is often what keeps another part right.
+- Never leave one out because it conflicts, because it is large, or because the original project has its own form of it.
+  Resolve the conflict, with the base's form winning (the method below).
+- What this game does not want is turned off with its key in this game's own toml, or its build option, with the reason in
+  docs\<SHORT>-ultimate-notes.md. It is never removed or left unmerged.
+- The only files of the base that stay behind are Beautiful Katamari's own data, which step 1 lists by name. They hold another
+  game's addresses.
+- Look at the base again before you finish: if it has new commits, take those too, all of them.
+- Prove it at the end: for every file the base tracks, `git diff` between the base's newest commit and your branch must be
+  empty, or be a change you can name (a graft, this game's lines in a shared file, Katamari's data gone). List those files
+  in docs\ultimate-sync.md with the base commit. A file of the base that is missing or older without such a reason is a
+  mistake: fix it before you report.
 
 The method: a full rebase, not a merge
 - The new branch starts as the ultimate base's whole tree: its SDK, its renderer, its tools, its build, its docs. That
@@ -123,7 +141,8 @@ The work, in order
      (docs\memory-predictor.md; app\src\cpu\hot\prefetch_ahead.txt and silent_stores.txt, skipped too), pgo\ and pgo-inplace\, its tomls and
      tools\make_katamari_tomls.py, dist\switch\katamari-nx, its DLC pack list, its shader file records.
    Record the base commit the branch starts from (docs\ultimate-sync.md): later base ports come in with
-   tools\ult_port_sync.py --range <that commit>..<base commit>.
+   tools\ult_port_sync.py --range <that commit>..<base commit>, every one of them, without --skip. The tool leaves out docs\
+   and lists conflicts and per-XDK files: copy the documents and finish the listed files by hand, all of them.
    The player's install (<PLAYER_FILES>) must keep working: keep the folder, the NRO's name and the toml's name. The
    base's keys have other names (banjo_*, blur_*, sasrt_*, ...): list each key of the last release, its base
    equivalent, and what the rebased build does with the old line (reads it, or ignores it with a log line). Write the
@@ -466,13 +485,18 @@ The work, in order
      thread's samples in the hand-written natives (hand.txt's functions) against all of its samples. Each one verified
      as above and kept only after a console A/B; measure the share again from a new console profile after each batch.
      (The user, 2026-12-11.)
+   - The fourth core, when the port has it and a second heavy game thread limits the frame: `switch_thread_cores =
+     "<its name>=0xF@3"` (every core, the fourth preferred), never that core alone, and `switch_overlay_own_thread = true` beside it
+     (docs/xdk-notes.md, XDK 2.0.2135; port 758, off by default: 25.0 -> 27.7 fps in NFSMW). Console A/B, two runs of each.
    - This game's memory predictor. Read docs/memory-predictor.md and do its "Making a game's rules", "Fitting it to a
-     game's patterns" and "Checking on the console", step by step; the commands are there. The game code of these ports waits for
-     memory 40 to 50 % of its time on the Switch, and the predictor asks for the data before the game does: Katamari's main thread -28 % with batch 3, most of it from
+     game's patterns" and "Checking on the console", step by step; the commands are there. Game code waits for memory
+     for a good part of its time on the Switch (the main thread of Katamari 43 %, of PGR4 26 %: the most there is to win),
+     and the predictor asks for the data before the game does: Katamari's main thread -28 % with batch 3, most of it from
      this. Each game needs its own rules, found on the PC by a search, and the predictor itself fitted to its code:
      - First delete app/src/cpu/hot/prefetch_ahead.txt and silent_stores.txt: the base's are addresses in Beautiful Katamari's code.
-     - Once the game plays on the PC: record three busy places with a -DRENUT_MISS_CENSUS=ON build, run the search on them, then
-       post_codegen and the Switch build. The first search takes about an hour, nearly all of it the machine's.
+     - Once the game plays on the PC: record three busy places with a -DRENUT_MISS_CENSUS=ON build, look at the share
+       each thread waits (`python tools/miss_left.py` without --rules), run the search on them, then post_codegen and the Switch
+       build. The first search takes about an hour, nearly all of it the machine's.
      - Then edit the predictor to fit this game: the search alone is not enough (the user, 2026-12-13). Its kinds of rule were made for
        Katamari's code patterns, and this game walks its data its own way. `python tools/miss_left.py` lists what the limiting thread
        still waits for and the pattern behind each wait. Read those functions, change or add kinds of rule that match them
@@ -577,6 +601,8 @@ Rules
   current as you go, so the final summary is accurate.
 
 When done, report:
+- the base commit the branch is at, that it is the base's newest, and the result of the check above: every commit taken, and
+  each file of the base that differs, with its reason
 - what works on the PC, in the emulator, and in the package, against the last release
 - the inventory's outcome: what was grafted from the original project, what the base already had (in which form), what
   was left behind and why

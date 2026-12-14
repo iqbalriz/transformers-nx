@@ -243,13 +243,18 @@ The work, in order
      after a console A/B; measure the share again from a new console profile after each batch. (The user, 2026-12-11.)
    Verify each against the generated code before it is on (tools/run_pc_verify.ps1: 0 differences, with the counts showing
    it was reached; a guard build with banjo_hot_poison_dead on shows a wrong liveness claim the guard cannot see).
+   - The fourth core, when the port has it and a second heavy game thread limits the frame: `switch_thread_cores =
+     "<its name>=0xF@3"` (every core, the fourth preferred), never that core alone, and `switch_overlay_own_thread = true` beside it
+     (docs/xdk-notes.md, XDK 2.0.2135; port 758, off by default: 25.0 -> 27.7 fps in NFSMW). Console A/B, two runs of each.
    - This game's memory predictor. Read docs/memory-predictor.md and do its "Making a game's rules", "Fitting it to a
-     game's patterns" and "Checking on the console", step by step; the commands are there. The game code of these ports waits for
-     memory 40 to 50 % of its time on the Switch, and the predictor asks for the data before the game does: Katamari's main thread -28 % with batch 3, most of it from
+     game's patterns" and "Checking on the console", step by step; the commands are there. Game code waits for memory
+     for a good part of its time on the Switch (the main thread of Katamari 43 %, of PGR4 26 %: the most there is to win),
+     and the predictor asks for the data before the game does: Katamari's main thread -28 % with batch 3, most of it from
      this. Each game needs its own rules, found on the PC by a search, and the predictor itself fitted to its code:
      - First delete app/src/cpu/hot/prefetch_ahead.txt and silent_stores.txt: the base's are addresses in Beautiful Katamari's code.
-     - Once the game plays on the PC: record three busy places with a -DRENUT_MISS_CENSUS=ON build, run the search on them, then
-       post_codegen and the Switch build. The first search takes about an hour, nearly all of it the machine's.
+     - Once the game plays on the PC: record three busy places with a -DRENUT_MISS_CENSUS=ON build, look at the share
+       each thread waits (`python tools/miss_left.py` without --rules), run the search on them, then post_codegen and the Switch
+       build. The first search takes about an hour, nearly all of it the machine's.
      - Then edit the predictor to fit this game: the search alone is not enough (the user, 2026-12-13). Its kinds of rule were made for
        Katamari's code patterns, and this game walks its data its own way. `python tools/miss_left.py` lists what the limiting thread
        still waits for and the pattern behind each wait. Read those functions, change or add kinds of rule that match them

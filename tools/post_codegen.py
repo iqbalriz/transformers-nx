@@ -40,7 +40,10 @@ flat tree (app/generated), with its localized native copies as the last step (20
 ro_constants.py and the entry modes of flush_mode_flow.py need the generator's image dump, out/renut_image.bin: the
 generator writes it when REXGLUE_DUMP_IMAGE names it (tools/pc_env.bat sets that for every PC build).
 
-Every step is idempotent, and so is the sequence (a second run on a processed tree changes no file).
+Every step takes its own work back out first, so the sequence can run again on a tree these same steps made: the second run
+gives the same statements, in a slightly more cautious form in a few dozen files (exact; for a release, one run on fresh
+code). Over a tree that OTHER versions of the steps made it warns, at its start and at its end (port 762,
+tools/codegen_stamp.py): generate the code again first. RENUT_POST_CODEGEN_STRICT=1 stops there.
 
   python tools/post_codegen.py [--gen <generated folder>]
 """
@@ -50,6 +53,9 @@ import re
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import codegen_stamp  # noqa: E402  (port 762)
 
 
 def gen_file(gen, suffix):
@@ -198,6 +204,15 @@ def main():
         sys.exit('post_codegen: out/renut_image.bin is older than app/assets/default.xex: run the code generator with '
                  'REXGLUE_DUMP_IMAGE set (tools\\pc_env.bat does) so it writes the dump again')
     os.environ.setdefault('REXSDK_DIR', os.path.join(ROOT, 'sdk'))
+    # Port 762: code that other versions of these steps have been over (looked at before the first step changes it).
+    tools_now = codegen_stamp.digest(os.path.join(ROOT, 'tools'))
+    tree = codegen_stamp.state(gen, tools_now)
+    if tree == 'other':
+        print(codegen_stamp.WARNING, flush=True)
+        if os.environ.get('RENUT_POST_CODEGEN_STRICT') == '1':
+            sys.exit(1)
+    if codegen_stamp.header(gen, tree) and tree == 'other':
+        print('post_codegen: the generated header put back as it was before any step (post_codegen.pch)', flush=True)
     # cpu_aggressive (2026-10-16): the late rewrites below change statements the analyses parse (r1l for ctx.r1,
     # REX_LR_WRITE_SAME, computed gotos, hoisted checks): on a tree that was processed before they are taken back out
     # first, so every analysis sees the text it was written for. On a fresh codegen these find nothing.
@@ -205,6 +220,8 @@ def main():
     # memset, and tools/localize_native.py knows the memset's store, not REX_DCBZ128).
     # renut-ultimate (2026-12-09, game-code idea 16): the generated tree's card runs are the very last step (after
     # tools/tail_calls.py, whose tail calls they wrap): out before anything else.
+    run(tool('tiny_calls.py'), '--gen', gen, '--restore')  # game-code idea 254: the very last step
+    run(tool('late_forms.py'), '--gen', gen, '--restore')  # game-code batch 4: the one before it
     run(tool('silent_stores.py'), '--gen', gen, '--restore')  # game-code idea 215: marked early, applied last
     run(tool('interlocked.py'), '--gen', gen, '--restore')  # game-code idea 207: the last step
     run(tool('byte_loops.py'), '--gen', gen, '--restore')  # game-code ideas 181 to 185: a late step too
@@ -528,6 +545,12 @@ def main():
     # exclusives on the Switch.
     run(tool('interlocked.py'), '--gen', gen)
     run(tool('silent_stores.py'), '--gen', gen, '--apply')  # game-code idea 215
+    # renut-ultimate (2026-12-14, game-code batch 4): the stack's 64-bit arithmetic and range, the shared way out of promoted
+    # calls, shifts and cntlzw without a branch (RENUT_LATE_FORMS=0: none). Nothing reads the statements after it.
+    run(tool('late_forms.py'), '--gen', gen)
+    # renut-ultimate (2026-12-14, game-code idea 254): the copies' calls of tiny functions as those functions' own text, which is
+    # final by now (RENUT_TINY_CALLS=0: none).
+    run(tool('tiny_calls.py'), '--gen', gen)
     config = open(os.path.join(APP, 'renut_config.toml'), encoding='utf-8').read()
     extras = [name for key, name in (('non_volatile_as_local', 'non-volatile locals'), ('non_argument_as_local', 'non-argument locals'),
                                      ('fp_mode_lookahead', 'fp mode lookahead'), ('div_inline', 'CPU rounds 1-3'))
@@ -543,8 +566,11 @@ def main():
     if old_text != text:
         with open(path, 'w', encoding='utf-8', newline='\n') as f:
             f.write(text)
+    codegen_stamp.note(gen, tools_now, tree)  # port 762
     keep_unchanged_times(gen)
     print('post_codegen: optimised codegen steps done')
+    if tree == 'other':
+        print(codegen_stamp.WARNING, flush=True)
 
 
 def keep_unchanged_times(gen):

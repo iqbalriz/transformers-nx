@@ -95,6 +95,15 @@ REXCVAR_DEFINE_INT32(renut_lsfg_max_height, 720, "Renut",
                      "The generator works at the output size up to this many lines (docked 1080p: 1280x720, blitted)")
     .range(360, 1080);
 
+#if defined(RENUT_LSFG_WITHOUT_MENU)
+// Port 761 (NFSMW-Renut, c7a35ed7): for a port that builds neither game_menu.cpp nor the frame cap's file: no menu to pause
+// for, no cap. renut_lsfg_mode alone turns LSFG on.
+namespace blur {
+inline std::atomic<bool> g_renut_game_menu_open{false};
+}
+static int BlurFrameCapNow() { return 0; }
+inline std::atomic<int> g_renut_lsfg_hold_fps{0};
+#else
 namespace blur {
 extern std::atomic<bool> g_renut_game_menu_open;  // game_menu.cpp: Renut's menu open (LSFG pauses)
 }
@@ -102,6 +111,7 @@ extern std::atomic<bool> g_renut_game_menu_open;  // game_menu.cpp: Renut's menu
 int BlurFrameCapNow();
 // Port 742 (katamari_keys.cpp renutFrameLimit): the rate LSFG's 25 x2 / 20 x2 hold the game to, 0: none.
 extern std::atomic<int> g_renut_lsfg_hold_fps;
+#endif
 
 namespace renut::gpu::lsfg_present {
 namespace {

@@ -9,8 +9,8 @@ Not to be confused with the [shader variant predictor](shader-variant-predictor.
 
 ## In short
 
-- The game code of these ports stands still 40 to 50 % of its time on the Switch, waiting for memory. A trip to the
-  memory takes about 80 ns there, some 160 cycles.
+- Game code stands still for a good part of its time on the Switch, waiting for memory: Katamari's main thread 43 %, Project Gotham Racing 4's 26 %
+  (both in the model). That share is the most the predictor can ever win there. A trip to the memory takes about 80 ns, some 160 cycles.
 - The predictor asks for data some steps before the game reads it, with the processor's prefetch instruction. **It only asks:
   what it predicts is never used as data, so a wrong prediction costs a little time and can never change the game.**
 - Each game has its own rules, a text file of at most some dozens of lines. They are found on the PC by themselves: a
@@ -26,19 +26,32 @@ attract loop with its three gameplay demos (2026-12-13):
 | --- | --- | --- | --- |
 | Before batch 3 (two runs) | 76.2 | 56.5 | 180.1 |
 | Batch 3's universal ideas without the predictor (one run) | 71.0 (-7 %) | 52.5 (-7 %) | 167.9 (-7 %) |
-| With 39 rules (and some smaller ideas, two runs) | 54.5 (-28 %) | 50.5 (-11 %) | 150.0 (-17 %) |
+| With 48 rules (and some smaller ideas, two runs) | 54.5 (-28 %) | 50.5 (-11 %) | 150.0 (-17 %) |
 | With 82 rules, 20 of them learned (two runs) | 54.2 (-29 %) | 50.1 (-11 %) | 149.5 (-17 %) |
 
 Two runs of one build are up to 2 % apart, so the last two rows are the same. About 4 points of the main thread's 28 are work on Katamari's own
 hand-written natives, which another game does not get.
 
-In the model the 39 rules take the main thread's waiting from 43 to 20 % of its time. The best single rule is worth 4 %, most
+**The second game, Project Gotham Racing 4** (pgr4-nx, 2026-12-13; plain builds, whole races, CPU 2397 / GPU 1228.8 / memory 2733 MHz, CPU
+milliseconds a frame at 30 fps, each race):
+
+| Build | Main thread | Audio thread | All threads |
+| --- | --- | --- | --- |
+| Before port 755 | 13.19, 13.17 | 12.51, 12.38 | 52.9, 53.4 |
+| Port 755's code, no rules | 12.56, 12.73, 12.33 (-4.8 %) | 11.95, 11.92, 11.69 (-4.8 %) | 52.3, 52.6, 51.2 (-2 %) |
+| With 100 rules of its own | 12.46, 12.15 (-1.9 % more) | 11.26, 11.06 (-5.8 % more) | 51.3, 50.9 (-2 % more) |
+
+The audio thread's gain is clear, the main thread's about as large as its races differ. The model had said -4.9 and -13.9 %, so a good third of it
+came. No look-ahead faulted, and the render thread and the GPU stayed as they were.
+
+In the model the 48 rules take Katamari's main thread's waiting from 43 to 20 % of its time. The best single rule is worth 4 %, most
 well under 1 %: it is the sum that counts.
 
 | Rules | State |
 | --- | --- |
 | `lines`, `ahead`, `list`, `array`, `via` | **Proven** on the console (the table above) |
-| `path2`, `path3` | In the 39 rules above; too few to show by themselves |
+| `rel` and the search's `--earlier` (port 763) | **Proven** on PGR4: its 100 rules above are made with both. In the model they took its gain from 3.3 to 5.4 %. Katamari has nothing for `rel`, and `--earlier` would give it about one per cent more in the model: what they bring depends on the game |
+| `path2`, `path3` | In the 48 rules above; too few to show by themselves |
 | `log`, `logat` (the learned ones) | **No gain on the console.** The model promised -2.7 % on the main thread and -4.4 % on the draw thread; two runs of each build gave -0.6 and -0.8 %, inside the noise. Nothing got worse either. The search tries them only with `--logs`; no game's rules have them. Worth a try only for a game whose busiest waits lie behind pointers without any fixed distance, and then with two console runs of each build |
 
 ## How it works
@@ -53,6 +66,7 @@ address of the guest load, the kind, and the offsets to ask for.
 | `ADDR lines 64 1840` | What lies so many bytes behind the pointer this load gets: more lines of the object, or the next object |
 | `ADDR ahead 128` | What lies so many bytes behind the load's own address: a walk through an array |
 | `ADDR array 8 0 64` | The array's entry 8 bytes further on, and there the lines at 0 and 64 |
+| `ADDR rel 8 0 64` | The same for an array whose words are no pointers until the game adds a base: offsets into a block, places in a table. The tool finds the base in the code by itself |
 | `ADDR list 1500 64` | The next node (its pointer lies 1,500 bytes into this one), and there the line at 64 |
 | `ADDR via 4 36 8` | The next entry, the pointer at 36 in it, and what that points to; `path2` and `path3` go one and two pointers further |
 
@@ -84,12 +98,14 @@ was. A log is read in order, sixteen visits to a cache line.
 ### Why it is safe
 
 - A prefetch changes nothing in the game's memory or registers and cannot fault.
-- `array`, `list`, `via` and the paths read a word ahead of the game, through an address that is a guess. It is followed only where a
+- `array`, `rel`, `list`, `via` and the paths read a word ahead of the game, through an address that is a guess. It is followed only where a
   guest object can lie, and the Switch's exception handler knows these reads: one that fails gets 0 and the program goes on. The first
   frame tests that and logs it.
 - `log` and `logat` read nothing but their own memory, and every place in it is masked. Threads that share one can only spoil a
   prediction.
 - A PC build reads no guess at all, and its self-check compares the code as always.
+- **Not in Ryujinx:** the emulator hands no exception to the game, so the first guess that fails ends it, and the self-test fails on
+  purpose at the first frame. For an emulator run build with `-DRENUT_PREFETCH_AHEAD=OFF` (or at least `renut_prefetch_selftest = false`).
 
 ## Another game
 
@@ -102,7 +118,7 @@ were made for the way Katamari walks its data. Another game walks its own way, s
 | The rules | Make the game's own (below): the first search takes about an hour, nearly all of it the machine's |
 | The patterns in its code | Fit the predictor to them: new or changed kinds of rule, searched and measured again until no more waits go |
 | The busy places | Choose three that this port measures. A game with very different modes (a race, a menu hub, a cut scene) wants one recording of each that is too slow |
-| How much it gives | Not known before it is measured. It helps where the game thread waits for memory; a game limited by the GPU or by the render thread gains headroom, not frames |
+| How much it gives | At most the share of its time the thread waits: `tools/miss_left.py` without `--rules` prints it from the recording, before any search. 43 % for Katamari's main thread, 26 % for PGR4's. It helps where the game thread waits for memory; a game limited by the GPU or by the render thread gains headroom, not frames |
 | Its frame rate and threads | Nothing: a log learns by visits, not by frames, and the search leaves out threads that hardly wait |
 
 What can get in the way: the port has to play on the PC, has to be on a base with batch 3, and its hand-written natives keep rules
@@ -169,7 +185,7 @@ Make them again for another title update, or when the port's busy places have ch
 
 **Every game needs this, not only the search** (the user, 2026-12-13). The search can only take what the kinds of rule reach, and those were
 made for Katamari's lists and arrays. Katamari's search took 24 % off its game threads in the model; the first round of PGR4's, the second game,
-took 4 %. So look at what is left, change the predictor to match how this game's code walks its data, and go round again until as many of the
+took 4 % (PGR4 waits less to begin with, 26 % of its main thread's time against 43 %, but most of that was left). So look at what is left, change the predictor to match how this game's code walks its data, and go round again until as many of the
 waits are gone as can be.
 
 **1. See what is left**, for the thread that limits the frame:
@@ -187,7 +203,9 @@ what does it know some steps before it needs the data?
 | What you see | What to do |
 | --- | --- |
 | A regular step or distance, and no rule on it | The search left it out: the distance is past its limits, or it looked at too few places. Widen `candidates()` / `walks()` in tools/prefetch_tune.py, or run it with a larger `--top` and a smaller `--least` |
-| The pointer is read and used at once (a small number in brackets) | Asking at the pointer is too late. Ask one step up the chain, at the array or the object the pointer comes from |
+| The pointer is read and used at once (a small number in brackets) | Asking at the pointer is too late. Ask one step up the chain, at the array or the object the pointer comes from. Or let the search look for an earlier place by itself: `--earlier 250` |
+| `base+word` behind an address | Offsets that a base is added to: `rel`, which the search tries by itself (PGR4's audio graph keeps every node's inputs so) |
+| The same object is touched in an earlier function | `--earlier 250`: for each of the 250 loads that wait the most it looks back over the thread's last 1,024 accesses for one that lies at a constant distance, in any function, and tries a rule there. PGR4 took it from 51 to 100 rules; the search took 40 minutes instead of 16 |
 | A chain longer than `path3`, or one that starts at something other than an array | A longer path, or a path from a list's node |
 | A load with an index and no pointer (`lbzx`, `lwzx`): a table | A new kind: the index comes from an earlier load, so the table's place is known there (base + index x size) |
 | A tree or a hash chain | A new kind: both children, or the bucket's first node, when the key is known |
@@ -266,7 +284,7 @@ saves 0.8 % of the main thread's time there and costs 0.2 %; on the console the 
 | `tools/prefetch_ahead.py` | Puts the rules into the generated code (post_codegen runs it) |
 | `tools/miss_replay.cpp`, `tools/prefetch_tune.py` | The model and the search |
 | `tools/miss_left.py` | What the game still waits for with its rules, and the pattern behind each wait |
-| `tools/tests/prefetch_ahead_test.py`, `prefetch_tune_test.py` (the search and miss_left.py), `miss_census_test.cpp`, `silent_stores_test.py` | Their tests; run them after a change to any of these |
+| `tools/tests/prefetch_ahead_test.py`, `prefetch_tune_test.py` (the search and miss_left.py), `prefetch_rel_earlier_test.py` (`rel`, `--earlier`), `miss_census_test.cpp`, `silent_stores_test.py` | Their tests; run them after a change to any of these |
 
 A rule inside a function that a hand-written native replaces never runs; the native can ask for it with the macro
 `REX_PF_SITE_<address>(pointer)`.

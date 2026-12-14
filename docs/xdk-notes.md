@@ -178,6 +178,41 @@ port 328) and found the same rule as TFU and Sonic 4: an address one instruction
 instead of 0x821080E0) made every D3DXCreateTexture fail with E_OUTOFMEMORY and the screen sample never-resolved
 textures: check each moved address by the code that forms it.
 
+## XDK 2.0.2135 (NFSMW-Renut, Need for Speed: Most Wanted, LTCG; StevensND, 2026-12-09 to 12-13; ports 758-762)
+
+The oldest XDK so far, and a D3D linked with LTCG: many setters are inlined into the game's code, so there is no function to
+hook. NFSMW-Renut does not install the base's D3D hooks. The game's own D3D runs, and a layer of about 1,560 lines
+takes only what talks to the GPU (ring, clears, queries, draws, resources, shaders) and calls the renderer's queue
+(`QueueDraw`, `QueueClear`, `QueueResolve`) with the game's device. The fast path needs no hooks: the fields that changed come from
+comparing the device chunk by chunk.
+
+| Field | Katamari (2.0.5632) | NFSMW (2.0.2135) |
+| --- | --- | --- |
+| Colour targets, depth | 0x3090, 0x30A0 | 0x30F8, 0x3108 |
+| Indices, streams | 0x308C, 0x30A4 | 0x30F4, 0x310C (8 bytes each) |
+| Textures | 0x30F8 | 0x31A0 |
+| Vertex declaration | 0x2E24 | 0x2C90 |
+| Pixel shader, vertex shader | 0x318C, 0x3190 | 0x3290, 0x4FE8 (outside the snapshot: copied into it at 0x38) |
+| Viewport | 0x3160, floats | 0x3208, a D3DVIEWPORT9: integers, then MinZ and MaxZ |
+| Dirty masks (`m_Pending`), ring | 0x0, 0x30 | 0x10, 0x0 |
+| Hardware packets | 0x2880 | 0x2CC0 |
+| Snapshot, device | 0x31A0, 0x5700 bytes | 0x32A8, 0x5080 bytes |
+
+It records no command buffers (`kDeviceOffsetCommandBuffer` = 0, port 761). Its surfaces are 12 bytes of resource header, not 24. What
+compiled and would have failed without a word: the clears' viewport read as floats, the dirty masks cleared at a capture (this
+D3D leaves some set on purpose), the frame resolved into one texture header and presented through another.
+
+What that work found in the game's own code, worth a look in any port:
+
+- **A shader load that marks every constant group** "to be safe": 17.8 -> 20.0 fps without, once the recompiled load was read and
+  wrote no constants.
+- **Where the thread that executes the commands waits** inside a frame: the game culled every view before its first command. Only the
+  shadow views before it, the others at their first use: waits 4.5 -> 1.7 ms, and the same draws.
+- **One level of prefetch more** than the game has, in the loop that sends thousands of small draws: 23.7 -> 24.8 fps.
+- **Store cards in native writers** only where Renut reads them: the physical views and the page before each, never the stack or the
+  D3D device.
+- **A diagnostic that is off** may still read the clock at each call (2 % of the game thread).
+
 ## Hook signature tables per XDK (2026-11-27, port 371)
 
 tools/xdk_2.0.5632_renut_sigs.json (Katamari, 323 hooks), tools/xdk_2.0.6534_renut_sigs.json (Poker Smash, 326) and

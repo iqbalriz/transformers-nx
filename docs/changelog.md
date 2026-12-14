@@ -909,3 +909,15 @@ Ports 1-43 are the first round: the universal fixes of the other ports' renderer
   the PC: with port 755 Katamari's main thread takes 28 % less CPU time (about 4 points of it its own hand natives), all threads
   17 %. Each game needs its own rules (docs/memory-predictor.md); the base's two rules files are Katamari's.
 - Port 757: `rr6_frames_ahead = 2` is taken; it was offered but refused. The default stays 1.
+- Ports 758-762 (NFSMW-Renut, StevensND's hand-off): 758, off by default, a heavy game thread shares the fourth core
+  (`switch_thread_cores` takes "NAME=0xF@3") and Status Monitor's number keeps moving beside it (`switch_overlay_own_thread`); 759 marked deltas stay on past eight unmarked chunks, and a delta
+  without marks carries changed constants only; 760 the interval memo rests where it answers nothing; 761 a 64x64 resolve
+  is read back, games without command buffers, LSFG without the menu; 762 post_codegen warns over code that other versions
+  of its steps processed.
+- Port 763 (pgr4-nx): the memory predictor follows arrays of offsets that a base is added to (`rel`), and its search can look for an
+  earlier place to ask in any function (`--earlier N`). PGR4's rules made with both: audio thread -5.8 %, main thread -1.9 %.
+- Port 764 (game-code batch 4, the generated code): 16 % less game code for the same work (stack addresses, card marks, indirect calls, text
+  loops, tiny calls). Take it with a code generation.
+- Port 765 (game-code batch 4, the runtime): a game's semaphore polls and releases answered at the import, and the runtime's 700 busiest
+  variables side by side. Both ports on the console, Beautiful Katamari: draw thread -9 %, main thread -5 %, all threads -6 % CPU time.
+- Port 766: release builds (LTO) link again; they stopped at `undefined reference to rex_quiet_base` since port 764.
