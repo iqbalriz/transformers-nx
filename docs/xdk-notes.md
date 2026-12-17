@@ -44,6 +44,12 @@ address below is Angry Birds'; a port finds its own (tools/xdk_sigmatch.py, the 
 - **D3DVertexDeclaration_GetDeclaration.** A game that asks for a declaration's elements gets zeros from the XDK's
   own (Renut's declarations are records with no elements in their guest block), and a search for D3DDECL_END runs
   off the stack (Angry Birds' crash at the end of level 1). Bind `D3DVertexDeclaration_GetDeclaration_hook` (port 173).
+  Project Gotham Racing 3 sorts its car parts by it: unhooked, parts were drawn with the wrong vertex layout, each vertex
+  with the next one's texture coordinates (striped lights and plates on DLC cars). `tools/unhooked_d3d_check.py` (port 772,
+  part of tools/post_codegen.py) finds it and says when it is not bound. Of 17 games three link it: Blur (2.0.11164,
+  sub_82244C50, bound), Project Gotham Racing 3 (2.0.2099, sub_823CA6E0, bound since 2026-12-14) and Project Gotham Racing 4
+  (sub_826CA518, four callers, not bound on 2026-12-14). The element count and the elements are at +8 and +36 in XDK 2.0.2099,
+  at +24 and +52 later.
 - **The internal resolve.** D3DDevice_Resolve (Angry Birds' sub_8228CA80) is a wrapper that calls an internal resolve
   (sub_8228B928) with two extra arguments, 0 from the wrapper; the game's renderer also calls the internal one
   directly, so those resolves never reached Renut (black level backgrounds). rehatched-nx maps it onto Resolve's hook

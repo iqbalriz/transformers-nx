@@ -114,15 +114,33 @@ def module_folders(gen, scratch):
 LR_WRITE_SAME_ALL = os.environ.get('RENUT_LR_WRITE_SAME_ALL', '1') != '0'  # game-code idea 93
 
 
+# 2026-12-16 (the codegen predictor's speed): the steps numbered in order, and three switches for runs that start from a saved
+# tree. RENUT_POST_FROM=N: steps before #N are left out (the tree holds what they made: a copy saved by RENUT_POST_TO=N-1);
+# RENUT_POST_TO=N: the run ends after step #N; RENUT_POST_FRESH=1: the --restore steps are left out (a tree straight from
+# the generator has nothing of theirs to take back). None set: every step, as before.
+_STEP = [0]
+_POST_FROM = int(os.environ.get('RENUT_POST_FROM', '0') or 0)
+_POST_TO = int(os.environ.get('RENUT_POST_TO', '0') or 0)
+_POST_FRESH = os.environ.get('RENUT_POST_FRESH') == '1'
+
+
 def run(*args):
     # Port 683 (prototype-nx, 2026-11-27, build time): each step's time, to find the slow ones (a whole post_codegen took
     # 2311 s against the generator's 124 s there). Grep the build log for "post_codegen: step". Prints only.
+    _STEP[0] += 1
+    n = _STEP[0]
+    name = f'{os.path.basename(args[0])} {" ".join(a for a in args[1:] if a.startswith("--"))}'
+    if n < _POST_FROM or (_POST_FRESH and '--restore' in args):
+        print(f'post_codegen: step #{n} {name} left out (RENUT_POST_FROM / RENUT_POST_FRESH)', flush=True)
+        return
     start = time.monotonic()
     result = subprocess.run([sys.executable, *args], cwd=ROOT)
-    print(f'post_codegen: step {os.path.basename(args[0])} {" ".join(a for a in args[1:] if a.startswith("--"))} '
-          f'{time.monotonic() - start:.1f} s', flush=True)
+    print(f'post_codegen: step #{n} {name} {time.monotonic() - start:.1f} s', flush=True)
     if result.returncode != 0:
         sys.exit(f'post_codegen: {os.path.basename(args[0])} failed ({result.returncode})')
+    if _POST_TO and n >= _POST_TO:
+        print(f'post_codegen: stopped after step #{n} (RENUT_POST_TO)', flush=True)
+        sys.exit(0)
 
 
 def game_xex():
@@ -220,7 +238,9 @@ def main():
     # memset, and tools/localize_native.py knows the memset's store, not REX_DCBZ128).
     # renut-ultimate (2026-12-09, game-code idea 16): the generated tree's card runs are the very last step (after
     # tools/tail_calls.py, whose tail calls they wrap): out before anything else.
-    run(tool('tiny_calls.py'), '--gen', gen, '--restore')  # game-code idea 254: the very last step
+    run(tool('fixed_ctx.py'), '--gen', gen, '--restore')  # game-code idea 267: the very last step
+    run(tool('stack_vectors.py'), '--gen', gen, '--restore')  # game-code idea 268: the one before it
+    run(tool('tiny_calls.py'), '--gen', gen, '--restore')  # game-code idea 254: the one before that
     run(tool('late_forms.py'), '--gen', gen, '--restore')  # game-code batch 4: the one before it
     run(tool('silent_stores.py'), '--gen', gen, '--restore')  # game-code idea 215: marked early, applied last
     run(tool('interlocked.py'), '--gen', gen, '--restore')  # game-code idea 207: the last step
@@ -551,6 +571,12 @@ def main():
     # renut-ultimate (2026-12-14, game-code idea 254): the copies' calls of tiny functions as those functions' own text, which is
     # final by now (RENUT_TINY_CALLS=0: none).
     run(tool('tiny_calls.py'), '--gen', gen)
+    # renut-ultimate (2026-12-14, port 772): a Direct3D function the game links whose hook the port has to bind itself. Warns, never stops.
+    run(tool('unhooked_d3d_check.py'), '--gen', gen)
+    # renut-ultimate (2026-12-14, game-code idea 268): vectors in stack slots addressed as the other stack accesses are.
+    run(tool('stack_vectors.py'), '--gen', gen)
+    # renut-ultimate (2026-12-14, game-code idea 267): the registers' address in a register of its own on the Switch; the text's very last step.
+    run(tool('fixed_ctx.py'), '--gen', gen)
     config = open(os.path.join(APP, 'renut_config.toml'), encoding='utf-8').read()
     extras = [name for key, name in (('non_volatile_as_local', 'non-volatile locals'), ('non_argument_as_local', 'non-argument locals'),
                                      ('fp_mode_lookahead', 'fp mode lookahead'), ('div_inline', 'CPU rounds 1-3'))

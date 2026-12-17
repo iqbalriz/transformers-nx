@@ -120,7 +120,10 @@ extern "C" void RexCardWindowStore(unsigned ea) noexcept;
 #endif
 #endif
 [[gnu::always_inline]] static inline void rex_card_direct_g_(uint8_t* base_, u32 ea) {
-#if defined(REX_CARD_BIT_TEST)  // game-code idea 234 (cpu/banjo_hot_card_runs.h says why)
+#if defined(REX_CARD_STRAIGHT)  // game-code idea 262 (cpu/banjo_hot_card_runs.h says why)
+  {
+    const uint64_t page = uint64_t(ea) >> 12;
+#elif defined(REX_CARD_BIT_TEST)  // game-code idea 234 (cpu/banjo_hot_card_runs.h says why)
   REX_CARD_WINDOW_CHECK(ea);
   if (int32_t(ea) < 0) {
     const uint64_t page = uint64_t(ea) >> 12;
@@ -132,7 +135,7 @@ extern "C" void RexCardWindowStore(unsigned ea) noexcept;
     if (__builtin_expect(*(volatile const u8*)card != 0, 0)) {
 #if defined(__SWITCH__)
 #if defined(REX_QUIET_CARDS)  // game-code idea 245: RexQuietCardMark (sdk/src/core/quiet_calls_switch.cpp)
-      __asm__ volatile("adr x17, 1f\\n\\tb RexQuietCardMark_%w0\\n1:" : : "r"(ea), "m"(*(const unsigned char(*)[])base_) : "x17");
+      __asm__ volatile("adr x17, 1f\\n\\tb RexQuietCardMark_%w0\\n1:" : : "r"(ea), "m"(*(const unsigned char(*)[])base_) : "x16", "x17");
 #else
       *(volatile u8*)card = 0;
       __asm__ volatile("dmb ishst\\n\\tstrb wzr, [%0, %1]" : : "r"(rex_card_groups), "r"((uintptr_t)(ea >> 18)));

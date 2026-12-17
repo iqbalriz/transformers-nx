@@ -145,6 +145,7 @@ different may measure them again.
 | `renut_fetch_cache_small_only` (port 648, pgr4-nx) | Fetch ranges over 512 KB not tried in the fetch cache. | **Slower:** +5.6 % (pgr4-nx, A/B 522) |
 | `renut_es_last_entry` (port 656, pgr4-nx) | The EDRAM stencil's note by its kept map entry (moot since port 638's array). | **Slower:** +2.8 % (pgr4-nx, A/B 524) |
 | `renut_kick_copies_off_thread` (port 650, pgr4-nx) | A kick's fetch copies made by a helper on the stage's core. | **Slower:** +0.7 %, -1.1 fps (pgr4-nx, A/B 526: memcpy-type work on another core costs the same in the shared L2) |
+| `renut_resolve_clear_joins` (port 797, A/B 622) | With port 796's held clears, the clears of a tiled frame's strips side by side made as one clear of their union. The same pixels. | **Slower:** GPU +0.2 ms a frame (20.68 against 20.47 ms; Beautiful Katamari at 4x MSAA, in-run A/B, 2026-12-17) |
 
 ### 3b. No gain on the console
 
@@ -447,7 +448,6 @@ copy or float rewrite), so the NaN-sign class already known, not a change of the
 | `banjo_deko3d_uam_dual_issue_pass` = false (port 567, from fnv-nx; true) | uam skips its dual-issue pairing pass on Maxwell: the emitter never dual-issues here, and the pass's search stalled on Fallout: New Vegas's largest pixel shaders. | Not exact in order: the pass also moves an independent instruction between two others, which may have hidden latency; 176 of Katamari's 195 shaders change order. A port with compile stalls tries it on the console. |
 | `RENUT_VERTEX_INPUTS_POSITION5_6` (define, shader_common.h; port 576, from pgr4-nx; 0) | Vertex inputs POSITION5 and POSITION6 at locations 30-31 (with NORMAL2 on). | A game's own need (PGR4's 24 shaders); cannot be on with asura-nx's POSITION5-7. |
 | `RENUT_INTERPOLATOR_TANGENT1` (define, XenosRecomp/renut_interpolators.h; port 576, from pgr4-nx; 0) | A TANGENT1 interpolator, last, in XenosRecomp and the host geometry shaders alike. | Changes every game's shader interface (every package and DKSH cache made again); PGR4's shaders need it. |
-| `codegen_switch_bound_straight_line` (port 586, from ds2-nx; code generation) | A switch's number of cases from forward value numbering over the straight-line code before its bctr, not the first cmplwi / clrlwi naming the register up to 64 instructions back (sa2-nx's 68-case switch read as 8). | Changes a regenerated game's switches: Katamari gets 68 cases more in its 766 switches, not compared case by case. A port that meets "Switch case out of range" turns it on and compares its switches. |
 | `ssasr_renut_host50_always_compare` (port 594, from Theft4-NX; empty) | Device chunk offsets the marked deltas (ssasr_renut_host50 #2) compare at every delta: the chunks a game changes with no mark. | Each game's own (GTA IV: "0x3100,0x3140,0x3180"): the warning "device chunk +N (0xN) changed with no mark" names them (porting prompt step 7 m). |
 | `ssasr_renut_host50_learn_chunks` (port 594, from BigTheftNX-4; 0) | A chunk the sparse check finds changed with no mark is compared at every delta from then on, up to N, instead of the marked compare going off for the run. | Each new such chunk can be a delta behind for up to ssasr_renut_host50_mark_check deltas before it is found. A port lists its chunks in ssasr_renut_host50_always_compare first. |
 | `renut_dynamic_cpu_side` (port 593, from Theft4-NX; -1, as before) | 1: dynamic resolution's CPU side is the render thread's busy time alone, not the larger of it and the game thread's frame; 0: the GPU budget alone. | The game thread's frame is the right side for most games; a game whose own thread waits on its workers never steps down with it (GTA IV): that game takes 1. |
@@ -569,6 +569,51 @@ Off at the user's word (2026-12-14). The two lines go together; without them the
 | --- | --- |
 | `switch_thread_cores` = `"NAME=0xF@3"` (empty) | A heavy game thread may use every core and prefers the fourth, so it does not wait there behind the system and the audio. NFSMW 25.0 -> 27.7 fps by its author's numbers; here it has only been shown to run, its final form not yet on a console. For a game that a second heavy thread limits |
 | `switch_overlay_own_thread` (false) | Status Monitor's frame rate from a thread of its own, and the heavy thread off the fourth core for `switch_overlay_core_gap_ms` (20) every 500 ms, so that the number keeps moving |
+
+## 26. pgr3-nx's GPU round (port 794): what stays off in the base
+
+| Key | What it does |
+| --- | --- |
+| `pgr3_post_handover` (false; on in pgr3-nx, A/B 433) | A resolve left in a colour target's image is not copied out when a full-screen pass is proven to draw over the whole target (pgr3-nx: GPU 29.77 -> 28.57 ms). The proof knows PGR3's post-processing vertex shader (32A7425940BCD513) alone; on, every other game's draws into a handed target take the slow path for nothing. A port that adds its own full-screen vertex shader to `Pgr3Cover` (render/draw.cpp) may turn it on |
+| `pgr3_gpu_view_cull` (false, A/B 451) | Draws wholly outside the view left out: exact (372,827 draws checked on the GPU, 0 with a triangle), GPU -0.37 ms, render thread +1.63 ms in PGR3. Off where the render thread is the limit; it needs a box per mesh from the game's own constants |
+| `pgr3_cube_half_rate` (false, A/B 446) | A 256x256 reflection cube drawn half its faces an update: NOT exact (the other faces keep the last update's image); about half of PGR3's cube's 3.8 ms |
+| `pgr3_gpu_diag_nofill`, `pgr3_diag_ablate`, `pgr3_diag_dump_commands_s`, `pgr3_diag_view_cull`, `pgr3_diag_vertex_layouts`, `pgr3_diag_post_cover`, `pgr3_diag_post_poison` (all off; A/B 432, 434-449, 452) | Measurements: 1x1 scissors, one triangle a draw, commands left out or made twice, the frame's depth kept, the draw census (logs/draws.csv beside the NRO), the cover proof's answers. NOT pixel-identical when on |
+| `renut_deko3d_uam_dfdy_exact` = false (on by default) | uam patch 17 undone: Mesa's dFdy, always 0 on deko3d. Its own DKSH cache file (deko3d_shaders_f1471_x1.bin), and SMAA's three-sample edges fall back to four |
+| `negabs` in tools/deko3d_glsl_opt.py's default (out) | pgr3-nx runs it after checking its own shaders (its tools/glsl_pass_exclude.txt lists the eight it would change); 0 * c is not 0 for a negative, infinite or NaN constant c |
+
+## 27. The base's measurement switches (ports 798-800)
+
+For timing runs only; a normal build is as before with every one of them at its default.
+
+| Key | What it does |
+| --- | --- |
+| `RENUT_PREFETCH_AB` (CMake, off) | The prefetch rule groups of app/src/cpu/hot/prefetch_ab.txt follow the in-run A/B (targets 630-639), so one console run times each group on and off (port 798) |
+| `RENUT_PREFETCH_FAR` = OFF (CMake, on by default) | The prefetch rules' far offsets left out, to time them (port 798) |
+| `RENUT_HOT_OPT` (CMake, empty) | Extra compiler options for the hot units alone (port 800). Measured on the console: every hot unit at -O2 made the main thread 3.3 % slower; keep -O3 and use a game's own banjo_hot_opt.inc for its worker roots |
+| `RENUT_HOT_NATIVES_O3` (CMake, off) | With `RENUT_HOT_OPT`, the hand-written natives kept at -O3 (port 800). Measured with `RENUT_HOT_OPT=-O2`: main +0.4 %, job threads -1.9 % against the plain -O3 build |
+| `RENUT_HOT_OPT_NAMED=1` (environment at post-codegen) | The post pass reads banjo_hot_opt.inc as hooks again, as before port 800's fix: a regeneration then leaves Beautiful Katamari's 243 localized copies out. For a check only |
+| tools/miss_replay.cpp's model flags | The memory predictor's constants (port 799); the defaults are the old model |
+
+## 28. The peer ports of 2026-12-17 (ports 802-901): the keys off
+
+From tekken6-nx, MUA-nx 0.8.0 and pes13-nx. Each fixes something in its own game and is off here by the rule above; a game
+that needs one turns it on in its own toml. ncaa14-nx's ports (890-901) are all on: they do what the 360 and its kernel
+do, or are build tooling.
+
+| Key | What it does |
+| --- | --- |
+| `jump_table_reject_earlier_target` (codegen toml, false) | A detected jump table whose entries reach an address before the function's start after a run of targets inside it is rejected as a whole (the bctr dispatches through CTR), not cut short to the default trap. Changes what a port's code generation makes; Tekken 6 sets it (port 802, tekken6-nx) |
+| `thread_pulse_latch_names` (empty) | A PulseEvent on a named guest event that finds nobody waiting is kept for the next blocking wait. Needs `thread_event_pulse_exact` (port 404); Tekken 6 names RainCondvar, whose rain jobs froze at 0 fps without it (port 803, tekken6-nx) |
+| `input_handheld_player_one` (false) | In handheld mode the console's own Joy-Cons are player 1 and wireless controllers players 2-4. It changes the player numbering (port 806, tekken6-nx) |
+| `xam_all_users_signed_in` (false) | Users 1-3 answer as user 0's profile, so a game that watches the sign-in of whoever pressed START does not loop on "the gamer profile has changed" (Tekken 6 sets it; port 808, tekken6-nx) |
+| `xam_gamer_picture_transparent` (false) | A gamer tile with no picture is transparent black instead of opaque white. It changes a game's picture (port 809, tekken6-nx) |
+| `mua_xma_stop_at_buffer_change` (false) | An XMA decode pass stops where the read enters the other input buffer. A game that fills both buffers and kicks once would wait for its next kick; MUA's toml turns it on, though its PC runs showed no change in the sped-up music (port 811, mua-nx) |
+| `kevent_guest_reset` (false) | A manual-reset event follows a reset the game writes into its own KEVENT header (an inlined KeResetEvent); it writes guest memory for every manual-reset event. MUA's toml turns it on (port 812, mua-nx) |
+| `RENUT_VERTEX_INPUT_PSIZE` (define, 0) | PointSize 0-2 as vertex inputs at locations 29-31, for a vertex shader that reads PSIZE as an input (MUA's particles). A compile error with another set that takes 29-31; takes effect at a port's next shader-cache rebuild (port 820, mua-nx) |
+| `renut_cube_twin` (false) | A 2D texture a shader samples as a cube gets a cube made of it (its image on all six faces) instead of the null cube; needs a shader package made with the translator's cube flags. Tekken 6's Azazel crystal body (port 823, tekken6-nx) |
+| `REX_GM_SELF_HANDLE` (build define, 0) | Without a loader (an emulator running the NRO), a real handle to our own process is had over IPC for the guest window's mappings, for an emulator that refuses the pseudo-handle (Eden). Not tested on Ryujinx or a console, which run with the pseudo-handle (port 832, pes13-nx) |
+| `pes13_renut_unmarked_vs_groups`, `pes13_renut_unmarked_ps_groups` ("0") | Float constant groups a game writes with no dirty mark are compared at each capture and marked by the delta chain (PES 2013's 2D draws took another pass's values). A game turns on its own groups after `renut_delta_layout_guard` (port 391) trips (port 834, pes13-nx) |
+| `pes13_offscreen_scale` (false) | Render targets not shaped like the screen (not 16:9 within 1/16, or under 640x360) take the shadow maps' scale, so PES 2013's shadow pass and crowd atlases no longer mix scales. It changes the scale of targets a game draws (port 835, pes13-nx) |
 
 ## Keeping this page
 
