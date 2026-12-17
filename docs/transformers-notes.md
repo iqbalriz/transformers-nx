@@ -1935,3 +1935,42 @@ Checks:
   with the user's other work (WSL's VM at about 3 cores afterwards), and the natives run on guest threads, not the
   render thread. That timing says nothing. The bundle's own runs (emu_m905_*) never reached gameplay, so a
   gameplay timing of the merge with the PC idle is still missing.
+
+## The console test build of ultimate-732 (2026-12-18, the user: "make the console test build")
+
+Made as console_sync662's was, in out/console_runs/console_test905 (not tracked; nothing on the card yet):
+
+- **renut.nro**: app/out/switch-release (release shaders, no PGO, no LTO; the predictor's rules on, as the
+  everyday switch build), the tree of 70df38a7: 59,750,652 bytes, sha256 a33d3aef.... The shader files first:
+  tools/renut_release_shaders.py on switch_shaders.ps1's 2026-12-17 output (267 shaders). PGO 5's profile does not
+  match this tree, so compare it with the no-PGO console runs (sync662, run 12), not with 1.2.0.
+- **sync905/** for the card's sdmc:/switch/transformers-nx/sync905 (game data: the card only, never shared):
+  - deko3d_glsl.bin, 395,760 bytes (6fa0de15), the 267 shaders;
+  - deko3d_shaders.bin, 1,491,672 bytes, and its .idx, the DKSH cache from two Ryujinx runs. The cache file is named by
+    uam's flags and tagged by the compiler, so the pfoff NRO's runs fill it for the release NRO (Ryujinx cannot run
+    the predictor's rules);
+  - pipeline_list.bin, 1,173,490 bytes: the installer's release list (828,598) with what the two runs added.
+- **toml_a.toml**: run 23's toml (the shipped settings with logging) plus `transformers_deko3d_files_folder =
+  "sync905"` and `renut_pipeline_list = "sync905/pipeline_list.bin"`, so the player's files beside the NRO are not
+  touched. **toml_b.toml**: the same plus `switch_yield_spin = 16` and `kernel_handle_lookup_striped = true` (PGR4's
+  release setting). Left out: port 758's fourth core (`switch_thread_cores` needs the heavy thread's name, and this
+  game is GPU-bound on the console: run 23, GPU 17.7 ms against the render thread's 10.7). The predictor off would need
+  a release-shader NRO built without the rules (-DRENUT_PREFETCH_AHEAD=OFF): not made.
+
+Ryujinx (switch-pfoff, emu_sync905.toml: emu_m905_stall.toml with the two folder keys):
+- emu_sync905: the cache started empty. **It hung at the first movie**, as emu_m905 did (below).
+- emu_sync905b: 0 errors, the menus at 58-60 fps, gameplay at 24-49 fps (emu_pf2's range: the PC was idle this time;
+  emu_nat2's 13-37 was the PC's load). The cache from 103 variants to 1.49 MB, the compiles over by the first minutes
+  of gameplay.
+- The emulated SD's sync905 folder was moved into the test folder; the files beside the NRO there are unchanged
+  (deko3d_shaders.bin 3d1fc7cf, pipeline_list.bin 8dc869f8).
+
+**The hang at the first movie** (emu_sync905's stall dumps, named with tools/switch-cpu-profile.py): 6 game frames,
+then none. The XDK movie player's loop (sub_82592C08, on main) polls a frame counter and waits on event F0 (vtable
+slot 176, guest LR 0x82593120) when it has not moved. The movie's thread XT@82591878 last set F0 (LR 0x825922cc)
+*before* main's wait began, and now waits on event FC (LR 0x82592304), which main last set before that wait began.
+The movie's two other threads are suspended by their own NtSuspendThread (sub_821F5488). So a wake-up was lost
+between a check and a wait. Not the merge: emu_pgouse6b (2026-12-11, the PGO 5 build that became 1.2.0) hung the
+same way, unnoticed then. 3 of the 92 Ryujinx runs that opened a movie (pgouse6b, m905, sync905), each with heavy
+shader compiles at the time; none on the console so far. On the console a black screen after the Activision logo
+means this hang: close the game and start it again.
