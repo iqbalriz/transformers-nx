@@ -39,6 +39,21 @@ banjo_renut_smaa_after_ps = "0E67753852849788"
 banjo_renut_smaa_handheld = false
 banjo_renut_smaa_docked = false
 
+# The game's compare-and-swap ordered (2026-12-17, from gtav-nx's fix of 2026-12-06: its "hang in the water by the pier"):
+# the sequentially consistent exclusives (ldaxr / stlxr) and the dmb after each, as before blur-nx's relaxed form.
+# GTA V's lock-free queue (mfmsr; mtmsrd; lwarx; stwcx.; mtmsrd, a Vyukov ring) lost an item with the relaxed
+# exclusives and no barrier and hung. This game's code has 52 lwarx and 119 mtmsrd lines of the same kind; no hang was
+# seen here, so this is the safe form, at the cost of a barrier on each of the game's interlocked operations.
+blur_guest_cas_relaxed = false
+banjo_cpu_guest_cas_no_barrier = false
+
+# The base's port 796 off (2026-12-17): it holds each strip's clear and pushes it on its own, so the game's three strips
+# of its 1280x704 targets reached transformers_renut_tiled_strips (src/renut_engine/gpu/render/draw.cpp) with a clear
+# between them, and none was joined (PC verify_m905: 92881 strips held, 0 whole resolves; verify_pf2 before the merge:
+# 29208 whole). Port 796 joined none of them either ("0 joined to the one before"). Our strips measured -1.0 ms on the
+# GPU on the console (run 12); the base's port is the same pixels both ways.
+renut_resolve_clears_held = false
+
 # banjo_late_input stays on (the base's default): this game reads its controller on the thread that swaps ("first reads
 # on the swapping thread 601, on another 0" in every window of renut4, PC, gameplay).
 

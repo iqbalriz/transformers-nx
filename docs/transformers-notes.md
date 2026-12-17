@@ -1815,3 +1815,84 @@ Done as docs/memory-predictor.md says, on the 758-766 tree.
 - **Not known yet:** what the rules do on the console. The model counts waits, not time; the base's Katamari won 21 %,
   PGR4 5 %. The console decides (docs/memory-predictor.md: each thread's CPU time over a whole scene, two runs per
   build, with and without the rules), at the user's word.
+
+## The base's ports 767-905 merged, and fixes from five other ports (ultimate-732, 2026-12-17, the user: "Bundle, no diet", then "you can continue or you can pull new ultimate base first then continue")
+
+The user asked for one test bundle with what the other ports had that this one could use, so the console tests cover
+all of it at once. The base was pulled first (225f7fa4 to 8f48c3d5, ports 767-905) and merged; the bundle is a second
+commit on top. The register diet (lswtcs-nx's) is left out, as the user chose.
+
+**The merge's conflicts and decisions:**
+- pgo-inplace/ keeps this port's profile; the base's 95 Katamari profile files there are not taken.
+- app/src/cpu/hot/prefetch_ahead.txt keeps this port's 47 rules.
+- app/CMakeLists.txt: the base's port 825 (RENUT_HOT_LD_BY_NAME, the linker script by name when the build folder has a
+  space) with this port's fix kept: the `-T` match is saved before the `MATCHES " "` test, which sets CMAKE_MATCH_0
+  again. The base's form has that bug (a hand-off item). AUTHOR and VERSION stay this port's.
+- banjo_renut_deko3d.cpp: the DKSH cache's name takes the base's second flags word (port 794; `_x<n>` when not 0).
+  On this build it is 0, so the cache file is still deko3d_shaders.bin.
+- draw.cpp ResolveTargetsLocked: this port's tiled strips first, then the base's pgr3 cube block.
+- tools/switch_shaders.ps1: this PC's Python in Program Files as well as C:\Python314.
+- The base's port 800 (banjo_hot_opt.inc, Katamari's 267 -O2 roots) and port 798 (prefetch_ab.txt, Katamari's
+  groups): their lists are emptied here, as they are guest addresses of another game. This game has no lists of its
+  own yet.
+- **The base's port 796 (renut_resolve_clears_held) is off for this game** (app/transformers_switch_defaults.toml).
+  With it on, each strip's clear was held and pushed by itself, so this port's tiled strips saw a clear between the
+  strips and joined none: `verify_m905` 92,881 strips held, 0 whole resolves (`verify_pf2`, before the merge: 29,208).
+  Port 796 joined none of them either ("0 joined to the one before"). With it off (`verify_m905b`,
+  `--renut_resolve_clears_held=false`) 20,238 whole resolves. Both forms give the same pixels; ours measured -1.0 ms
+  of GPU on the console (run 12). The PC build has no fixed toml, so PC runs need the key on the command line.
+
+**The bundle (from the survey of watchdogs-nx, gtav-nx, TCRSVx360, lswtcs-nx and TCRSV2x360):**
+- tools/inline_save_rest.py (watchdogs-nx d27cbe6d): the save and restore stubs (`__savegprlr_N` and the others)
+  made always-inline functions in app/generated/rex_save_rest_inl.h, included at the end of the PCH; post_codegen's
+  last step, and its first with `--restore`. 236 stubs, 15,894 call sites in 107 files. RENUT_INLINE_SAVE_REST=0
+  turns it off; -DREX_INLINE_SAVE_REST_OFF compiles the calls as calls.
+- The controller's grace time (gtav-nx 31c3a9a3, sdk/src/input/switch/switch_input_driver.cpp): a controller gone
+  for less than the grace time reports a neutral pad, not the last buttons and sticks held.
+- ObDereferenceObject (gtav-nx 45de3d7b, xboxkrnl_ob.cpp and xobject.cpp): an object made by XObject::CreateNative
+  (a file, a module, an enumerator) is found by the handle CreateNative now writes into its object header. Before,
+  only objects with a dispatch header were found, so these were never let go. The object is taken only when its
+  native pointer is the one given.
+- The game's compare-and-swap ordered (gtav-nx's fix for its hang by the pier): `blur_guest_cas_relaxed = false`
+  and `banjo_cpu_guest_cas_no_barrier = false` in the fixed toml. This game's code has the same lock-free pattern
+  (52 lwarx and 119 mtmsrd lines). No hang was seen here, so this is the safe form, at the cost of a barrier on each
+  interlocked operation. Its cost is for the console to measure.
+
+**Looked at and left out:**
+- watchdogs-nx's shader optimiser passes: the hoisted-scale vec2s (6382280f) and vfetch_switch (beb85601) changed 0
+  of this game's 267 shaders. vfetch_addr is not exact (32-bit wrap). pre_cleanup is not exact (the precedence of
+  `_5 && _5 == x`). Its vfetch extension needs a run-time constant (1410). The base already has its x16 clobber,
+  fetchconv and pwl_exact fixes (ports 860-863).
+- watchdogs-nx's host textures freed with the guest's memory (34bab1f2): the base already drops freed ranges, the
+  port's callback looks wrong (parent_base_address), and this game's logs show no memory pressure.
+- gtav-nx's XEnumerate result (040d429c): saves and DLC work here; no gain, some risk. Its XamTaskSchedule handle
+  release conflicts with the base's port 725. Its XAM marketplace and XamGetLanguage changes: this game does not
+  import them.
+- For the console test's toml, not built in: the base's port 758 (a shared fourth core), switch_yield_spin=16, and
+  the memory predictor on and off.
+
+**Rebuilt:** codegen (108 files written) and post_codegen by hand: the build's own codegen step does not run again
+when only the generator changed, as codegen.d does not list rexglue.exe (a hand-off item). post_codegen: 31 rules,
+45 stores marked, 142 stores made conditional, the save and restore stubs inlined. The host uam was built again for
+the base's uam patches 16-18 (out/deko3d_tools/uam-msys732: `ninja uam.exe`, as the default target builds only the
+library; copied to uam-build; the old one kept as out/deko3d_tools/uam_before905.exe). tools/switch_shaders.ps1:
+267 shaders, 267 compiled, 0 failed (vs 101, ps 166). The merged optimiser changes 241 of the 267, so a release needs
+the new GLSL package, DKSH cache and the installer's py/ again.
+
+**Checks:**
+- `verify_m905` (900 s, port 796 on): every self-check and the native copies 0 differences (410 of 417 reached,
+  581.8 M calls); 0 errors.
+- `verify_m905b` (900 s, port 796 off): 0 differences (408 of 417, 500.6 M calls); 20,238 whole resolves; 0 errors.
+- `poison_m905` (900 s): the same two reports as `poison_pf2` (sub_822AD7F0 xer, sub_82210FA0 r4), nothing new.
+- Switch: app/out/switch/renut.nro (60,340,476 bytes, 0d959337...) and app/out/switch-pfoff (60,311,804 bytes,
+  9aa002af...), 0 errors.
+- Ryujinx (switch-pfoff): `emu_m905_stall` (180 s) 59-60 fps in gameplay, sound, 15,027 whole resolves, 0 errors;
+  `emu_m905_cold` (240 s, the DKSH cache emptied first) 55-57 fps, 0 errors; `emu_m905_lsfg` (300 s) 0 errors,
+  25.0 real / 50.0 shown fps.
+- **One hang, not seen again.** `emu_m905`, the first run of the new NRO (an empty DKSH cache, the old build's
+  pipeline list, the stall watch off), stopped about one second after the first movie opened: no game frame, no
+  sound, black captures for the whole 600 s. Ryujinx's log has no error. 25 runs after it did not hang: 3 long ones,
+  13 short ones with the stall watch on and 10 with it off, including one with the DKSH cache emptied again. Its
+  cause is not known. The console test should watch the start: a black screen after the Activision logo starts.
+
+Not done: the console A/B, the PGO profile trained again, the installer's sync, pushes. All at the user's word.
