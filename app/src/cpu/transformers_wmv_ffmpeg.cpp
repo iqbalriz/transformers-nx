@@ -54,6 +54,7 @@
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/ppc/func.h>
+#include <rex/runtime.h>
 #include <rex/system/xmemory.h>
 #include <fmt/format.h>
 
@@ -93,6 +94,22 @@ REXCVAR_DEFINE_INT32(transformers_movie_nvdec, 1, "Transformers",
 // took 4.5 ms on NVDEC. The decode waits on the hardware, on the game's thread at its priority (0x3B, the lowest):
 // woken, it waits for a core behind the game's other threads, which Horizon does not time-slice. nxv_decode runs at
 // this priority (above the game's threads) and the thread's own is put back after.
+// 2026-12-18 (the movie-start hang, docs/transformers-notes.md): CMoviePlayer's control loop (sub_82592C08, the main
+// thread) hands each decoded frame to its renderer (vtable 0x820866C8, slot 80 sub_82585270). The renderer has three
+// frames in flight and answers E_PENDING while all three are, each given back by its frame's GPU callback (0x825838E8,
+// D3DDevice_InsertCallback). On E_PENDING the loop waits on the player's auto-reset event E3 (0x82593120), set only by
+// the video decoder thread after a frame; the GPU callback does not set it. On the console the GPU gives the frames
+// back long before the decoder runs dry. Renut's render thread, with a cold shader cache, reached the callbacks seconds
+// late: they ran after the decoder had gone idle (waiting for the loop), and the loop waited for ever (Ryujinx, 7
+// cold-cache runs of 8; all three callbacks ran 50-130 ms after the loop's last wait). This wait gives up after this
+// many milliseconds: the loop asks the renderer again (E_PENDING changes nothing in it) and waits again. Only that
+// wait (its return address); 0: off.
+REXCVAR_DEFINE_INT32(transformers_movie_render_poll_ms, 33, "Transformers",
+                     "Movies: the control loop's wait for a free frame of the renderer gives up after this many ms "
+                     "and asks again (the movie-start hang: the GPU callback that frees a frame does not wake it); 0: "
+                     "off, the game's infinite wait")
+    .range(0, 1000)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_INT32(transformers_movie_decode_priority, 0x2C, "Transformers",
                      "The thread's priority while it waits for an H.265 frame on NVDEC (0x1C-0x3B, lower runs first; "
                      "the game's threads 0x3B, the audio threads 0x2A-0x2D); 0 = the thread's own")
@@ -123,6 +140,8 @@ REX_EXTERN(__imp__sub_825C4920);  // flush (C)
 REX_EXTERN(__imp__sub_825C4978);  // destroy (C)
 REX_EXTERN(__imp__sub_825C4660);  // GetData (C, offset, u8** p, min, u32* n, u32* not_end)
 REX_EXTERN(__imp__sub_825C4588);  // the decoder's status to an HRESULT
+REX_EXTERN(__imp__sub_82591990);  // CMoviePlayer: wait on its event E3 (vtable slot 176)
+REX_EXTERN(__imp__KeWaitForSingleObject);
 
 namespace {
 
@@ -659,4 +678,30 @@ REX_HOOK_RAW(sub_825C4660) {
     }
     m->captured.insert(m->captured.end(), base + p, base + p + n);
   }
+}
+
+// transformers_movie_render_poll_ms: the control loop's wait at 0x82593120 (the thunk's LR) with a timeout, the rest of
+// the game's slot-176 waits as they were. The timeout (a relative LARGE_INTEGER, 100 ns units) is guest memory of its
+// own, written once.
+REX_HOOK_RAW(sub_82591990) {
+  static const int32_t poll_ms = REXCVAR_GET(transformers_movie_render_poll_ms);
+  if (poll_ms > 0 && uint32_t(ctx.lr) == 0x82593120u) {
+    static const uint32_t timeout_va = [] {
+      rex::memory::Memory *memory = rex::Runtime::instance()->memory();
+      const uint32_t va = memory->SystemHeapAlloc(8);
+      if (va)
+        St64(memory->virtual_membase(), va, uint64_t(-int64_t(poll_ms) * 10000));
+      return va;
+    }();
+    if (timeout_va) {
+      ctx.r7.u64 = timeout_va;  // the thunk's li r7,0 (no timeout), then as it: E3, Executive, KernelMode, not alertable
+      ctx.r6.u64 = 0;
+      ctx.r5.u64 = 1;
+      ctx.r4.u64 = 3;
+      ctx.r3.u64 = ctx.r3.u32 + 132;
+      __imp__KeWaitForSingleObject(ctx, base);
+      return;
+    }
+  }
+  __imp__sub_82591990(ctx, base);
 }

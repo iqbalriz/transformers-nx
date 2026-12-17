@@ -1893,7 +1893,7 @@ the new GLSL package, DKSH cache and the installer's py/ again.
   pipeline list, the stall watch off), stopped about one second after the first movie opened: no game frame, no
   sound, black captures for the whole 600 s. Ryujinx's log has no error. 25 runs after it did not hang: 3 long ones,
   13 short ones with the stall watch on and 10 with it off, including one with the DKSH cache emptied again. Its
-  cause is not known. The console test should watch the start: a black screen after the Activision logo starts.
+  cause was found and fixed on 2026-12-18: see "The movie-start hang: found and fixed" below.
 
 Not done: the console A/B, the PGO profile trained again, the installer's sync, pushes. All at the user's word.
 
@@ -1966,11 +1966,41 @@ Ryujinx (switch-pfoff, emu_sync905.toml: emu_m905_stall.toml with the two folder
   (deko3d_shaders.bin 3d1fc7cf, pipeline_list.bin 8dc869f8).
 
 **The hang at the first movie** (emu_sync905's stall dumps, named with tools/switch-cpu-profile.py): 6 game frames,
-then none. The XDK movie player's loop (sub_82592C08, on main) polls a frame counter and waits on event F0 (vtable
-slot 176, guest LR 0x82593120) when it has not moved. The movie's thread XT@82591878 last set F0 (LR 0x825922cc)
-*before* main's wait began, and now waits on event FC (LR 0x82592304), which main last set before that wait began.
-The movie's two other threads are suspended by their own NtSuspendThread (sub_821F5488). So a wake-up was lost
-between a check and a wait. Not the merge: emu_pgouse6b (2026-12-11, the PGO 5 build that became 1.2.0) hung the
-same way, unnoticed then. 3 of the 92 Ryujinx runs that opened a movie (pgouse6b, m905, sync905), each with heavy
-shader compiles at the time; none on the console so far. On the console a black screen after the Activision logo
-means this hang: close the game and start it again.
+then none. The XDK movie player's loop (sub_82592C08, on main) waits on its event E3 (0xf80000f0, vtable slot 176,
+guest LR 0x82593120); the video decoder thread XT@82591878 waits on E1 (LR 0x82592304) for main. Not the merge:
+emu_pgouse6b (2026-12-11, the PGO 5 build that became 1.2.0) hung the same way, unnoticed then. 3 of the 92 Ryujinx
+runs that opened a movie hung (pgouse6b, m905, sync905), each with heavy shader compiles at the time. The first
+reading of it here, "a wake-up lost between a check and a wait", was wrong (E0-E3 are auto-reset: nothing is lost);
+the cause and the fix are in the next section.
+
+## The movie-start hang: found and fixed (2026-12-18)
+
+**Reproduced** in Ryujinx with an empty DKSH cache (a fresh `hangtest` files folder with the installer's
+pipeline_list.bin, out/emu_tomls/emu_hangtest.toml): 7 of 8 runs hung at the first movie. Floating the compile
+threads (`sasrt_compile_threads_core = -1`) did not help (1 of 2 hung).
+
+**What the player does.** CMoviePlayer (vtable 0x820870c8; init sub_82592420) has four threads: audio decoder
+XT@82591848 (sub_82591E28), video decoder XT@82591878 (sub_82592110), audio feeder XT@825918A8 (sub_82593870) and an
+end-of-movie thread XT@825918D8. Each suspends itself (sub_821F5488) when its stream ends. The control loop
+(sub_82592C08, on main) takes each decoded frame and hands it to the video renderer (vtable 0x820866C8, slot 80
+sub_82585270). The renderer copies the frame into one of three texture sets, draws it, and inserts a GPU callback
+(D3DDevice_InsertCallback, 0x825838E8 → slot 92 sub_82584F20) that gives the set back. With all three in flight it
+answers E_PENDING (0x8000000A) and changes nothing. On E_PENDING the loop waits on E3 and asks again. **Only the video
+decoder sets E3** (after each frame, LR 0x825922CC); the GPU callback does not. The decoder decodes ahead to a
+threshold, then waits on E1 for the loop.
+
+**The hang.** With a cold shader cache Renut's render thread blocks on compiles for seconds. It reached the three
+frames' callbacks only after the decoder had decoded ahead and gone idle. Logged in emu_hangfix17: the loop's last
+wait at 17.398 s, the callbacks run at 17.453, 17.501 and 17.533 s, then no E3 for ever. The audio played to the end
+(its threads suspended themselves after ~10 s, the movie's length), the video stayed on frame 6. On the console the
+GPU gives the frames back within a frame, long before the decoder runs dry, so the game never meets this.
+
+Ruled out on the way: the decoder hook (no error path sub_82590A88, no empty reads), a lost resume (the self-suspends
+are the streams' ends), and late GPU callbacks (all 20 inserted were reached and run; a thread that ran reached
+callbacks after 100 ms changed nothing and was taken out).
+
+**The fix** (app/src/cpu/transformers_wmv_ffmpeg.cpp, `transformers_movie_render_poll_ms = 33`, 0 off): a hook on
+the wait thunk sub_82591990 gives that one wait (LR 0x82593120) a 33 ms timeout. The loop then asks the renderer again,
+which costs nothing while it still answers E_PENDING. The game's other slot-176 waits are unchanged. Ryujinx with an
+empty DKSH cache: emu_hangfix20-23, 4 of 4 ran through (10-11 fps lines; the three movies closed with 311, 201-206
+and 122-168 frames, 0 damaged); 0 errors.
