@@ -1941,7 +1941,8 @@ Checks:
 Made as console_sync662's was, in out/console_runs/console_test905 (not tracked; nothing on the card yet):
 
 - **renut.nro**: app/out/switch-release (release shaders, no PGO, no LTO; the predictor's rules on, as the
-  everyday switch build), the tree of 70df38a7: 59,750,652 bytes, sha256 a33d3aef.... The shader files first:
+  everyday switch build). Rebuilt on the tree of d03747e6, with the movie-start hang's fix: 59,754,748 bytes, sha256
+  d5b6adb7.... (The first build, on 70df38a7, without the fix: 59,750,652 bytes, a33d3aef....) The shader files first:
   tools/renut_release_shaders.py on switch_shaders.ps1's 2026-12-17 output (267 shaders). PGO 5's profile does not
   match this tree, so compare it with the no-PGO console runs (sync662, run 12), not with 1.2.0.
 - **sync905/** for the card's sdmc:/switch/transformers-nx/sync905 (game data: the card only, never shared):
