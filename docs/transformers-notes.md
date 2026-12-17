@@ -1896,3 +1896,42 @@ the new GLSL package, DKSH cache and the installer's py/ again.
   cause is not known. The console test should watch the start: a black screen after the Activision logo starts.
 
 Not done: the console A/B, the PGO profile trained again, the installer's sync, pushes. All at the user's word.
+
+## Natives from the natives library (ultimate-732, 2026-12-17, the user: "Wire the natives")
+
+tools/natives_find.py on this game's image found 413 functions whose instruction words match a native of the
+library (natives/, masked addresses): 255 of them XAudio2 / XMA, 77 XAudio, 66 C runtime. The XAudio2 matches are cold
+glue. The XAudio2 thread's hot code is sub_82562068 (princeton_digital::stereo_room_t<float>::process, the reverb:
+58.7 % of that thread on the PC profile out/pc_runs/pcprof1). It matches nothing: its compile differs from PGR4's
+8290FFA8 (a 17888-byte frame against 17872). PGR4's reverb native (natives/pgr4/pgr4_hand_reverb.h) would have to be
+adapted by hand, about 1,500 lines of exact DSP, for about 1.5 % of a core here. Not done.
+
+Wired (app/src/cpu/hot/hand.txt, localized.txt, banjo_hand_natives.h), the hot ones of the matches:
+
+- sub_82343EF0, the C runtime memcpy (505 console samples, our hottest function): Katamari's 827E6F50 words, so
+  the base's n_82C111C0 under banjo_hand_memcpy, as Katamari did.
+- sub_82343E50, memset (87 samples): Katamari's 827E7A40 words, so n_82C116F0 under banjo_hand_memset.
+- sub_82343D90, memmove (PGO: 1.08 % of the arcs): Bangai-O's 82424250 words, its native copied as n_82424250
+  (signed dst < src goes to memcpy's native, the rest runs the generated copy).
+
+localized.txt needs a line for each: the bulk list leaves a hand.txt function out, so without one the native runs
+only inside its callers' copies (localize_native.py warns).
+
+Tried and taken out: sub_8235EF30 and sub_8235F038, Direct3D's vertex and pixel float-constant writers (90 and 49
+samples), Hexic 2's 9211A0A0 / 9211A1A8 words. verify_nat1 found 11 differences: these two and nine of their callers'
+copies, all in the 28 bytes below r1. The originals' first call (bl 0x82343c7c) saves r29-r31 and the link word
+there. Hexic 2's native writes neither, and the values are the caller's locals, which the native cannot know.
+Their bulk copies stay.
+
+Checks:
+
+- PC verify verify_nat2 (900 s, port 796 off as on the Switch): 0 differences, 0 errors, memcpy and memset natives
+  ON. Loading took 37 captures against 24-28 before: every memcpy call is compared in a verify run. Without the
+  compare (poison_nat2) loading took 2 captures, the same as poison_m905.
+- Poison poison_nat2: one of the two known reports (sub_822AD7F0 xer).
+- Switch builds: 0 errors; renut.nro 60,528,892 bytes, switch-pfoff 60,504,316.
+- Ryujinx emu_nat2 (600 s, stall watch on): 0 errors, natives ON, the right picture in gameplay. Gameplay ran at
+  13-37 fps, with the render thread at 26-74 ms a frame, against 30-57 fps in emu_pf2 / emu_m757b. The PC was busy
+  with the user's other work (WSL's VM at about 3 cores afterwards), and the natives run on guest threads, not the
+  render thread. That timing says nothing. The bundle's own runs (emu_m905_*) never reached gameplay, so a
+  gameplay timing of the merge with the PC idle is still missing.

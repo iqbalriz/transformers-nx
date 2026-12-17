@@ -14,3 +14,15 @@
 # (ARM) profile of the package rc1 (out/emu_runs/emu10_profile), ARM samples in brackets.
 
 # kanelynch-nx (2026-12-04): Katamari's entries taken out; this game's come from its own profiles.
+
+# transformers-nx (2026-12-17): from the natives library (natives/README.md; tools/natives_find.py on this game's image:
+# the same instruction words, addresses masked). Samples: app/src/cpu/hot/localized_bulk.txt (console) and the PC
+# profile out/pc_runs/pcprof1.
+82343EF0 id=82C111C0 exact=r3   # C runtime memcpy, Katamari's 827E6F50 words (505 console samples: this game's hottest copy)
+82343E50 id=82C116F0   # C runtime memset, Katamari's 827E7A40 words (87 console samples)
+82343D90 id=82424250 exact=r3   # C runtime memmove, Bangai-O's 82424250 words (PGO 1.08 % of the arcs)
+# out: 8235EF30 id=9211A0A0   # Direct3D vertex float-constant writer, Hexic 2's 9211A0A0 words (90 console samples)
+# out: 8235F038 id=9211A1A8   # Direct3D pixel float-constant writer, Hexic 2's 9211A1A8 words (49 console samples)
+# Both out (verify_nat1, 11 differences: these two and nine callers' copies): the originals' first call saves r29-r31
+# and the link word below r1 (28 bytes); the native writes neither, and the saved values are the caller's locals,
+# which it cannot see. Their bulk copies stay (0 differences).

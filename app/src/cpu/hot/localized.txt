@@ -3,3 +3,10 @@
 # (out/pc_runs/renut4/pc_profile.log, all seven 60-s windows; shares are of every busy sample of every thread).
 # A line is "<address> [options] <what>". The first five carry the hand-written natives (hand.txt): their hooks.
 # kanelynch-nx (2026-12-04): Katamari's entries taken out; this game's come from its own profiles.
+# transformers-nx (2026-12-17): the hooks of the natives library's five natives (hand.txt; the bulk list leaves a
+# hand.txt function out, so without a line here its native runs only inside its callers' copies).
+82343EF0 C runtime memcpy (hand-written native, banjo-nx's; 505 console samples)
+82343E50 C runtime memset (hand-written native, banjo-nx's; 87 console samples)
+82343D90 C runtime memmove (hand-written native, bangaio-nx's)
+# out: 8235EF30 Direct3D vertex float-constant writer (hand-written native, hexic2-nx's; 90 console samples)
+# out: 8235F038 Direct3D pixel float-constant writer (hand-written native, hexic2-nx's; 49 console samples)
