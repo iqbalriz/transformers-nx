@@ -2034,3 +2034,34 @@ the user playing from the start into gameplay. renut_029.log (2,390,127 bytes):
 
 After the run: the card's NRO 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched; the player's files
 beside the NRO kept their sizes. sync905/ stays on the card (4.8 MB; game data, the card only).
+
+## PGO trained a sixth time, on ultimate-732 (2026-12-18, the user: "Retrain PGO")
+
+- **Instrumented:** E:\trpgo\gen905 (tools\build_switch_release.bat, `CMAKE_EXTRA=-DBANJO_PGO=generate
+  -DBANJO_SWITCH_LTO=ON -DBANJO_RENUT_RELEASE_SHADERS=ON -DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace905`, the tree of
+  f2956946): renut.nro 86,010,108 bytes, sha256 9aa289b9..., 0 errors.
+- **Ryujinx:** emu_pgogen905_selftest (emu_sync905.toml) stopped at 31 s, "Invalid memory access at 0x625A00000" in
+  RexSpecLoadSelfTest: this build has the prefetch rules, so the start-up self-test makes its read where nothing is, and
+  Ryujinx does not give that fault to the program (the case of 2026-12-13; the console takes it: console_test905's log
+  says "0, and the program goes on"). out/emu_tomls/emu_sync905_noself.toml (the same plus `renut_prefetch_selftest =
+  false`): emu_pgogen905 into gameplay, 0 error lines, 3 movies closed; its stream moved to
+  out/emu_sd_saved/emu_pgogen905.stream (not training data). **Any Ryujinx run of a build with the rules needs that
+  key.**
+- **Training** (the user's console session, 2026-12-18): the card's toml was the installer's shipped one (c50659fa:
+  crowd 100, LSFG off, logging off) plus the sync905/ keys (out/console_runs/console_pgotrain905/train_toml.toml,
+  18e44d38...), since the card's package beside the NRO is 1.1.0's. Afterwards the toml was unchanged (the menu not
+  used). pgo/banjo_pgo_7.stream: 6,343,601 bytes, sha256 941f7fc9..., copied by the user to E:\trpgo\streams7 (the
+  same size as the card's; the console was off the network for the hash check). Merged alone into
+  E:/trpgo/pgo-inplace905: 544 .gcda files (four more than PGO 5's 540: fxaa.cpp, renut_bolt.cpp,
+  renut_branch_thunks.cpp, trail.cpp, new in the base), runs = 1, sum_max 3,070,286,994 (under the 32-bit cap).
+- **Optimised:** E:\trpgo\use905 (`CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace905`, the same tree):
+  renut.nro 62,605,564 bytes, sha256 909d2663...; 0 errors, no profile mismatch (the 4 Vulkan-header LTO notes only).
+  tools/pgo_profile_check.py: every function in the profile, none changed since. Ryujinx emu_pgouse905
+  (emu_sync905_noself.toml, 470 s): 0 error lines, gameplay, 3 movies closed, 0 run-time compiles.
+- The profile replaces pgo-inplace/ in the repository as PGO 6 (its source_root.sha256 stays beside it in
+  E:/trpgo/pgo-inplace905 only: .gitignore keeps it out).
+- The card has 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched. The training stream stays in the
+  card's pgo/ folder.
+
+Not yet: a console run of use905 against run 23 (1.2.0) and console_test905 (the user's word), the installer
+(translator, shader files, this NRO), a version number, pushes.
