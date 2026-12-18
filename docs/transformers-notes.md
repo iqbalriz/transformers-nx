@@ -2107,3 +2107,26 @@ By the base's new docs/syncing-a-port-prompt.md; the whole record is docs/ultima
 run-ahead helper on by default but with no rules for this game yet; uam patch 19 and the translator's ports 915 / 916
 change none of this game's shaders. BOLT (port 737) was already here from the 767-905 merge, off. PGO 6 predates batch 8.
 
+## The run-ahead helper's rules (T14) for this game (ultimate-732, 2026-12-18, the user: "Make the rules")
+
+As docs/memory-predictor.md says, on the tree synced to the base's 14672d47 (b524483b).
+
+- **Recording** (`census_m948`, app/out/pc_census, -DRENUT_MISS_CENSUS=ON, `--banjo_cpu_enhancements=false`, the
+  census input script, 50 min): three recordings of 453 MB each at 25, 37 and 49 min, the same moments as census_m766
+  (the script is deterministic: the captures match). The first in a busy fight (7-10 fps), the second at the defeat
+  screen, the third at 16 fps. RAW and GEN kept in out/census948 for the tools; the recordings deleted afterwards.
+- **Model** (out/census948/miss_replay.exe, built with LLVM's clang++: tools/miss_replay.cpp changed since the 12-14 build):
+  the main thread 2.84e8 cycles, 21 % waiting; with this game's prefetch rules 2.58e8 (-9.3 %), 11 % waiting.
+- **Rules** (tools/runahead_rules.py --waits on miss_left over every waiting load, `--top 3000`; with `--top 60` only
+  4 candidates had waits behind them): 1489 candidates in 667 functions; of its 64, the 29 with waits behind them
+  (5.9 % of the waits in all) taken; 35 with none left out. 103 post sites in the generated code.
+- **Verify** `verify_run1` (900 s): every self-check 0 differences (r1 mirror after 794 M calls, call reloads, stack
+  forwards), native copies 393 of 393 reached and 0 differences, bulk 390 of 414; 0 errors; 4 movies closed.
+- **Switch** app/out/switch/renut.nro: 60,553,468 bytes, 36ada83e..., 0 errors. Ryujinx `emu_run1` (480 s,
+  emu_sync948_noself.toml): 0 errors, gameplay, 3 movies closed. The helper on cores 0x7 with 29 rules: 8.5 M posts,
+  12.5 M lines asked for. Rules 1, 21, 23, 24, 25 and 28 found an object in 42-89 % of their peeks and do most of the
+  asking; 13 rules fell under 10 % and the helper dropped them by itself (memory_runahead_auto_drop). They posted about
+  120 k times in 8 minutes, so they stay in the file. Rules 2-7, 17 and 18 were not reached in that run.
+  The rule numbers are the rules' order by address.
+- **Not known yet:** the time on the console (the base's in-run A/B 660 in a build with CMake RENUT_RUNAHEAD_AB_POSTS;
+  Katamari: main thread -2.6 %). PGO trains after these rules (they change the code).

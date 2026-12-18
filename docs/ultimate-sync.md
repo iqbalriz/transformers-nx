@@ -48,7 +48,7 @@ game's shaders). The DKSH cache was not made again: patch 19 keeps the cache tag
 **Keys:** none turned on in this game's toml. MAKO (945) acts only when a player picks upscale filter 6.
 
 **Prompt steps left:**
-- The run-ahead helper's rules (T14, on by default): need this game's miss recordings again (the census build,
+- The run-ahead helper's rules (T14, on by default): done, see below. Originally: they needed this game's miss recordings again (the census build,
   docs/memory-predictor.md), then tools/runahead_rules.py; before the next PGO training (they change the code).
 - The composite hook keys (banjo_renut_composite_after_ps, banjo_renut_ui_follow_ps): only when the frame needs them;
   this game's SMAA hook (banjo_renut_smaa_after_ps) is set; not looked at again with a draw log.
@@ -56,3 +56,6 @@ game's shaders). The DKSH cache was not made again: patch 19 keeps the cache tag
 - Console: an A/B of the synced build against the one before (the user's word).
 - PGO 6 (4e5c0be9) was trained before batch 8 changed the generated code: a release from this tree needs PGO again.
 - The 2-day sync timer the prompts now set: the user's choice.
+
+**Done since (2026-12-18):** the run-ahead helper's rules, 29 of them, from new miss recordings (docs/transformers-notes.md
+"The run-ahead helper's rules (T14) for this game"). PC verify 0 differences, Ryujinx 0 errors.

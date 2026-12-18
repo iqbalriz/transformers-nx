@@ -47,3 +47,37 @@
 822F3D74 ahead 190    # : without it +0.02 % of the cycles
 8212CF3C path2 8 8 4 1300    # : without it +0.02 % of the cycles
 821C9574 ahead 96    # : without it +0.00 % of the cycles
+# transformers-nx (2026-12-18): the run-ahead helper's rules (T14, port 908; docs/memory-predictor.md "The run-ahead helper"),
+# tools/runahead_rules.py --waits on census_m948's three recordings (miss_left over every waiting load): the 29 of its 64 with
+# waits behind them; the 35 with none left out (each is a post in a loop for no measured gain). The console's per-rule lines and
+# memory_runahead_auto_drop leave out those whose entries are no pointers.
+# run rules (tools/runahead_rules.py): 1489 candidates in 667 functions; the first 64 by the waits behind them
+8229485C run 4 8 2 1 80 116 176 212    # sub_82294788: an array of pointers, stride 4, loop of 134 instructions, 1.10 % of the waits behind it
+822F524C run 4 8 2 1 20    # sub_822F5208: an array of pointers, stride 4, loop of 11 instructions, 0.79 % of the waits behind it
+821DEAD0 run 4 8 2 1 16    # sub_821DE948: an array of pointers, stride 4, loop of 227 instructions, 0.67 % of the waits behind it
+822F4F6C run 4 8 2 1 24    # sub_822F4E68: an array of pointers, stride 4, loop of 132 instructions, 0.65 % of the waits behind it
+822F19F8 run 4 8 2 1 24 64    # sub_822F18F0: an array of pointers, stride 4, loop of 31 instructions, 0.42 % of the waits behind it
+822F4954 run 4 8 2 1 20 64    # sub_822F48A8: an array of pointers, stride 4, loop of 154 instructions, 0.42 % of the waits behind it
+822F5C84 run 12 8 2 1 16    # sub_822F5BD8: an array of pointers, stride 12, loop of 64 instructions, 0.37 % of the waits behind it
+822F4974 run 4 8 2 1 476    # sub_822F48A8: an array of pointers, stride 4, loop of 154 instructions, 0.28 % of the waits behind it
+820D56A0 run 4 8 2 1 16 1704    # sub_820D5678: an array of pointers, stride 4, loop of 20 instructions, 0.26 % of the waits behind it
+821D676C run 4 8 2 1 32    # sub_821D6700: an array of pointers, stride 4, loop of 39 instructions, 0.15 % of the waits behind it
+821E5F0C run 4 8 2 1 16    # sub_821E5ED8: an array of pointers, stride 4, loop of 17 instructions, 0.14 % of the waits behind it
+822F36D8 run 4 8 2 1 132    # sub_822F3688: an array of pointers, stride 4, loop of 17 instructions, 0.14 % of the waits behind it
+8219B144 run 4 8 2 1 16    # sub_8219B110: an array of pointers, stride 4, loop of 92 instructions, 0.09 % of the waits behind it
+821E61C0 run 4 8 2 1 16    # sub_821E6198: an array of pointers, stride 4, loop of 15 instructions, 0.07 % of the waits behind it
+821E6290 run 4 8 2 1 16    # sub_821E6268: an array of pointers, stride 4, loop of 15 instructions, 0.05 % of the waits behind it
+822A134C run 4 8 2 1 44    # sub_822A1308: an array of pointers, stride 4, loop of 17 instructions, 0.05 % of the waits behind it
+822F5C2C run 4 8 2 1 24 120    # sub_822F5BD8: an array of pointers, stride 4, loop of 64 instructions, 0.05 % of the waits behind it
+8214F6CC run 192 8 2 1 26    # sub_8214F600: an array of pointers, stride 192, loop of 95 instructions, 0.04 % of the waits behind it
+820F98F8 run 4 8 2 1 596    # sub_820F9898: an array of pointers, stride 4, loop of 11 instructions, 0.03 % of the waits behind it
+821ED7B4 run 4 8 2 1 16    # sub_821ED780: an array of pointers, stride 4, loop of 21 instructions, 0.03 % of the waits behind it
+822AD9F4 run 4 8 2 1 16    # sub_822AD7F0: an array of pointers, stride 4, loop of 12 instructions, 0.02 % of the waits behind it
+821CF3D4 run 4 8 2 1 36    # sub_821CF3B8: an array of pointers, stride 4, loop of 14 instructions, 0.02 % of the waits behind it
+82306C98 run 4 8 2 1 1824 2068    # sub_82306A78: an array of pointers, stride 4, loop of 323 instructions, 0.02 % of the waits behind it
+82292668 run 4 8 2 1 196    # sub_82292638: an array of pointers, stride 4, loop of 8 instructions, 0.01 % of the waits behind it
+821E6150 run 4 8 2 1 16    # sub_821E6128: an array of pointers, stride 4, loop of 15 instructions, 0.01 % of the waits behind it
+821382A0 run 4 8 2 1 304    # sub_82138228: an array of pointers, stride 4, loop of 26 instructions, 0.01 % of the waits behind it
+82219478 run -4 8 2 1 16 56    # sub_82219440: an array of pointers, stride -4, loop of 51 instructions, 0.01 % of the waits behind it
+8210A1C8 run 4 8 2 1 596    # sub_8210A198: an array of pointers, stride 4, loop of 57 instructions, 0.01 % of the waits behind it
+8219B1A8 run 4 8 2 1 96    # sub_8219B110: an array of pointers, stride 4, loop of 92 instructions, 0.01 % of the waits behind it
