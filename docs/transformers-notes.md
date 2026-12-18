@@ -2130,3 +2130,29 @@ As docs/memory-predictor.md says, on the tree synced to the base's 14672d47 (b52
   The rule numbers are the rules' order by address.
 - **Not known yet:** the time on the console (the base's in-run A/B 660 in a build with CMake RENUT_RUNAHEAD_AB_POSTS;
   Katamari: main thread -2.6 %). PGO trains after these rules (they change the code).
+
+## PGO trained a seventh time, on the synced tree with the run-ahead rules (2026-12-19, the user: "Retrain PGO")
+
+- **Instrumented:** E:\trpgo\gen948 (tools\build_switch_release.bat, `CMAKE_EXTRA=-DBANJO_PGO=generate
+  -DBANJO_SWITCH_LTO=ON -DBANJO_RENUT_RELEASE_SHADERS=ON -DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace948`, the tree of
+  c2093a4e): renut.nro 86,165,756 bytes, sha256 4d519265..., 0 errors. The first try stopped at
+  libtiny-aes.a: ranlib "could not create temporary file whilst writing archive: Permission denied", a passing lock on
+  this PC; the same command again finished it.
+- **Ryujinx:** emu_pgogen948 (emu_sync948_noself.toml, 300 s): 0 error lines, gameplay, 3 movies closed, the helper
+  on with 29 rules; its stream moved to out/emu_sd_saved/emu_pgogen948.stream (not training data).
+- **Training** (the user's console session, 2026-12-19): the card's 1.1.0 and toml matched before (a7d85498, ea9cb55f;
+  the toml saved as out/console_runs/console_pgotrain948/card_toml_before.toml). PGO 6's training toml (18e44d38: the
+  shipped settings plus the sync905/ keys; the shader package and the DKSH cache tag are unchanged since). The console
+  slept during the build and refused the first upload; after it woke, both files went up and matched. The toml was
+  unchanged afterwards. pgo/banjo_pgo_8.stream: 6,351,511 bytes, sha256 40d6b910..., copied by the user to
+  E:\trpgo\streams8, matched against the card's. Merged alone into E:/trpgo/pgo-inplace948: 545 .gcda files (one
+  more than PGO 6: runahead.cpp, the helper), runs = 1, sum_max 3,038,104,980 (under the 32-bit cap).
+- **Optimised:** E:\trpgo\use948 (`CMAKE_EXTRA=-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace948`, the same tree):
+  renut.nro 62,597,372 bytes, sha256 4e3f3f3c...; 0 errors, no profile mismatch; tools/pgo_profile_check.py: every
+  function in the profile, none changed since. Ryujinx emu_pgouse948 (emu_sync948_noself.toml, 480 s): 0 error lines,
+  gameplay, 3 movies closed, the helper on with 29 rules.
+- The profile replaces pgo-inplace/ in the repository as PGO 7.
+- The card has 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched. The training stream stays in the
+  card's pgo/ folder.
+
+Not yet: a console run of use948 against run 24 (use905), the run-ahead A/B, the installer, a version number, pushes.

@@ -77,3 +77,5 @@ One line per step, newest last. Times are local (the PC's clock).
   verify_m948 0 differences, emu_m948 0 errors. Record: docs/ultimate-sync.md.
 - 2026-12-18 evening: the run-ahead helper's rules (T14): census_m948 (three recordings), miss_left, runahead_rules.py:
   29 rules; verify_run1 0 differences, emu_run1 0 errors (the helper dropped 13 rules itself). Recordings deleted.
+- 2026-12-19 night: PGO 7 on the synced tree with the T14 rules: gen948, the user's training (stream 40d6b910), 545
+  .gcda, use948 (4e3f3f3c...) with no mismatch; Ryujinx 0 errors; the card restored.
