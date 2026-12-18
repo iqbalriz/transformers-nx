@@ -615,8 +615,19 @@ std::vector<Setting> MakeSettings(const std::string& file) {
     add(T_AA_HANDHELD, "renut_aa_handheld", false, aa(), 0, Tr(H_AA_HANDHELD));
     add(T_AA_DOCKED, "renut_aa_docked", false, aa(), 0, Tr(H_AA_DOCKED));
     add(T_UPSCALE, "banjo_renut_upscale_filter", false,
-        {C("Nearest", "3", "3"), C("Bilinear", "0", "0"), C("FSR Full", "2", "2"), C("FSR Lite", "5", "5")}, 1,
+        {C("Nearest", "3", "3"), C("Bilinear", "0", "0"), C("FSR Full", "2", "2"), C("FSR Lite", "5", "5"),
+         C("MAKO", "6", "6")}, 1,  // the user (2026-12-18): MAKO Scaler
         Tr(H_UPSCALE));
+    // The user (2026-12-18, "add an option to change mako sharpness in the config"; "it doesn't need to be conditional"):
+    // renut_mako_sharpness, 0.0 to 1.0 in tenths (MAKO's 0.8 by default), live; in the file only when changed.
+    {
+      std::vector<Choice> sharp;
+      for (int t = 0; t <= 10; ++t) {
+        const std::string v = t == 10 ? "1.0" : "0." + std::to_string(t);
+        sharp.push_back(C(v, v, v));
+      }
+      add(T_MAKO_SHARP, "renut_mako_sharpness", false, std::move(sharp), 8, Tr(H_MAKO_SHARP), false);
+    }
   } else {
     add(T_SMAA, "banjo_renut_smaa", false, on_off(), 0, Tr(H_SMAA));
   }
@@ -800,6 +811,15 @@ std::string CurrentRaw(const Setting& s) {
   }
   if (s.key == "renut_lsfg_flow" && rex::cvar::GetFlagByName(s.key) == "3")
     return "4";
+  // The user (2026-12-18): MAKO's sharpness as its row writes it (a tenth, one decimal): the key's own text may be 0.800000.
+  if (s.key == "renut_mako_sharpness") {
+    const std::string raw = rex::cvar::GetFlagByName(s.key);
+    const double v = std::strtod(raw.c_str(), nullptr);
+    const long tenths = std::lround(v * 10.0);
+    if (tenths >= 0 && tenths <= 10 && std::fabs(v * 10.0 - double(tenths)) < 1e-6)
+      return tenths == 10 ? "1.0" : "0." + std::to_string(tenths);
+    return raw;  // another value: shown as it is (the row's custom text)
+  }
   return rex::cvar::GetFlagByName(s.key);
 }
 

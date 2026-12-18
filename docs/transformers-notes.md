@@ -2099,3 +2099,11 @@ handheld. The training stream on the card matched the PC's copy first (941f7fc9)
 
 Not yet: the installer (the base's translator and uam, the shader files, this NRO), a version number, pushes (the
 user's word).
+
+## The base's ports 906-948 merged (ultimate-732, 2026-12-18, the user: "pull latest base again")
+
+By the base's new docs/syncing-a-port-prompt.md; the whole record is docs/ultimate-sync.md. In short: game-code batch 8
+(27 codegen edits) on this game's code, verify 0 differences; MAKO Scaler as upscale filter 6 (a player's choice); the
+run-ahead helper on by default but with no rules for this game yet; uam patch 19 and the translator's ports 915 / 916
+change none of this game's shaders. BOLT (port 737) was already here from the 767-905 merge, off. PGO 6 predates batch 8.
+

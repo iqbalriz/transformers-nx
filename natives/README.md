@@ -1,7 +1,7 @@
 # Hand-written natives
 
 Every hand-written native of the ports made from this base and of the ports around it: guest functions of an Xbox 360
-game replaced by C++ written for the Switch's CPU. 1505 natives from 29 games, 1309 of them of XDK library code (the C
+game replaced by C++ written for the Switch's CPU. 1613 natives from 29 games, 1417 of them of XDK library code (the C
 runtime, Direct3D, XAudio2) that every game links, 196 of the games' own code.
 
 **This is a reference library. Nothing in this folder is built.** The natives in use are in the port's own
@@ -48,7 +48,7 @@ is on without it.
 - `signatures.json`: for `tools/natives_find.py`. Hashes of the original functions with their addresses masked out; no game
   code (the form of `tools/crt_signatures.py`).
 
-**39 of the 1505 have a row and no code.** Their code is the game's own, recompiled, with a few lines changed, and this
+**39 of the 1613 have a row and no code.** Their code is the game's own, recompiled, with a few lines changed, and this
 repository holds no code generated from a game. Their rows say what was slow and what the change was. They are made from your
 own copy with the port's tools, or written anew.
 
@@ -69,7 +69,7 @@ GPL-3.0, as the ports they come from. By ChanseyIsTheBest's ports, and:
 | A Kingdom for Keflings | 2.0.7645 | 16 | 16 | 4 | `natives/keflings/` |
 | Bangai-O HD: Missile Fury | 2.0.20209 | 5 | 5 | 5 | `natives/bangai-o/` |
 | Banjo-Kazooie: Nuts & Bolts | 2.0.7645 | 8 | 8 | 8 | `app/src/cpu/hot/`, `natives/banjo/` |
-| Beautiful Katamari | 2.0.5632 | 21 | 21 | 3 | `app/src/cpu/hot/` |
+| Beautiful Katamari | 2.0.5632 | 129 | 129 | 111 | `app/src/cpu/hot/` |
 | Bejeweled 3 | 2.0.20764 | 6 | 5 | 2 | `natives/bejeweled-3/` |
 | Bejeweled Blitz LIVE | 2.0.20209 | 12 | 7 | 4 | `natives/bejeweled-blitz/` |
 | Blacklight: Tango Down | not read | 1 | 1 | 0 | `natives/blacklight/` |
@@ -192,36 +192,45 @@ The first ones to look for in a new game: every game links this code from its XD
 | [sdk 0 C runtime] C runtime _chvalidator (locale ctype ta... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime _copysign (three stack stores) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime _strnicmp | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime _strnicmp  [ported from PGR4... | C runtime | 5632 (Beautiful Katamari) |
 | [sdk 0 C runtime] C runtime ceil(double) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime floor(double) by fctidz and fsel | C runtime | 6132 (Project Gotham Racing 4) |
-| [sdk 0 C runtime] C runtime frexp exponent (hi halfword -... | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime frexp exponent (hi halfword -... | C runtime | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime frexp(x, int*) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime isdigit (ctype table, mask 0x4) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime isspace (mask 0x8) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime isxdigit (mask 0x80) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime lead-byte test (locale ctype... | C runtime | 6132 (Project Gotham Racing 4) |
-| [sdk 0 C runtime] C runtime mbtowc of the C locale (one b... | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime mbtowc of the C locale (one b... | C runtime | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime memchr | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime strcat_s, success path; frame... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime strchr (r6 = last byte) | C runtime | 6132 (Project Gotham Racing 4) |
-| [sdk 0 C runtime] C runtime strcspn (256-bit set in the 3... | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime strchr (r6 = last byte)  [por... | C runtime | 5632 (Beautiful Katamari) |
+| [sdk 0 C runtime] C runtime strcspn (256-bit set in the 3... | C runtime | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime strncat | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime strncat  [ported from PGR4 82... | C runtime | 5632 (Beautiful Katamari) |
 | [sdk 0 C runtime] C runtime strncat_s, success and _TRUNC... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime strncmp | C runtime | 6132 (Project Gotham Racing 4) |
-| [sdk 0 C runtime] C runtime strncpy (n bytes written, zer... | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime strncmp  [ported from PGR4 82... | C runtime | 5632 (Beautiful Katamari) |
+| [sdk 0 C runtime] C runtime strncpy (n bytes written, zer... | C runtime | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime strncpy_s, success and _TRUNC... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime strrchr (last occurrence) | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime strrchr (last occurrence)  [p... | C runtime | 5632 (Beautiful Katamari) |
 | [sdk 0 C runtime] C runtime strspn (the same set) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime tolower (A-Z + 32) | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime tolower (A-Z + 32)  [ported f... | C runtime | 5632 (Beautiful Katamari) |
 | [sdk 0 C runtime] C runtime toupper (a-z - 32) | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime toupper (a-z - 32)  [ported f... | C runtime | 5632 (Beautiful Katamari) |
 | [sdk 0 C runtime] C runtime wcscat_s, success path; frame... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime wcscpy (UTF-16) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime wcscpy_s, success path; frame... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime wcsncat_s, success and _TRUNC... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime wcsncpy (UTF-16) | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] C runtime wcsncpy (UTF-16)  [ported fro... | C runtime | 5632 (Beautiful Katamari) |
 | [sdk 0 C runtime] C runtime wcsncpy_s, success and _TRUNC... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] C runtime wcsstr (UTF-16) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] _itoa core: C runtime _itoa/_ultoa core | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] _itoa core: C runtime _itoa/_ultoa core... | C runtime | 5632 (Beautiful Katamari) |
 | [sdk 0 C runtime] _strlwr: lower-cases a string in place... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] _strlwr_s: lower-cases in place when st... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] _strnicmp with null checks: calls 828E1... | C runtime | 6132 (Project Gotham Racing 4) |
@@ -229,15 +238,15 @@ The first ones to look for in a new game: every game links this code from its XD
 | [sdk 0 C runtime] _wcslwr_s: the same with 16-bit characters | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] _wcsnicmp with null checks: n == 0 give... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] byte compare with null checks: r3 = a[i... | C runtime | 6132 (Project Gotham Racing 4) |
-| [sdk 0 C runtime] control word translation: flag word to... | C runtime | 6132 (Project Gotham Racing 4) |
-| [sdk 0 C runtime] float classifier: 1 +inf, 2 -inf, 3 qui... | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] control word translation: flag word to... | C runtime | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] float classifier: 1 +inf, 2 -inf, 3 qui... | C runtime | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] ge_zero: r3 = (double at *r3 >= 0.0) by... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] ldexp helper (add to exponent): C runti... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] ldexp helper (set exponent): C runtime... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] masked word exchange: replaces the word... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] operating-system error to errno map (45... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] rint: round to nearest even by the 2^52... | C runtime | 6132 (Project Gotham Racing 4) |
-| [sdk 0 C runtime] status word to code: exception-flag wor... | C runtime | 6132 (Project Gotham Racing 4) |
+| [sdk 0 C runtime] status word to code: exception-flag wor... | C runtime | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] strnlen(s, n) | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] strpbrk (256-bit set in the 32 bytes be... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 0 C runtime] u64 to double: unsigned 64-bit integer... | C runtime | 6132 (Project Gotham Racing 4) |
@@ -280,7 +289,7 @@ The first ones to look for in a new game: every game links this code from its XD
 | [sdk 2 printf and parsing] C runtime strtod (no-errno res... | C runtime | 6132 (Project Gotham Racing 4) |
 | [sdk 2 printf and parsing] [faster native of 2026-12-16]... | C runtime | 6132 (Project Gotham Racing 4) |
 | _finite | C runtime | 6132 (Project Gotham Racing 4) |
-| _stricmp | C runtime | 2135 (Zuma), 2571 (Feeding Frenzy), 6132 (Project Gotham Racing 4), 6534 (Feeding Frenzy 2: Shipwreck Showdown), 20209 (Bejeweled Blitz LIVE), 20871 (Zuma's Revenge!) |
+| _stricmp | C runtime | 2135 (Zuma), 2571 (Feeding Frenzy), 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4), 6534 (Feeding Frenzy 2: Shipwreck Showdown), 20209 (Bejeweled Blitz LIVE), 20871 (Zuma's Revenge!) |
 | masked exchange of the word at 0x825429F4 | C runtime | 2099 (Project Gotham Racing 3) |
 | memcmp | C runtime | 6132 (Project Gotham Racing 4) |
 | memcpy | C runtime | ? (Fallout 3), 1884 (Hexic HD), 2099 (Kameo: Elements of Power), 2099 (Project Gotham Racing 3), 2135 (Ridge Racer 6), 2135 (Zuma), 2571 (Feeding Frenzy), 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4), 6534 (Feeding Frenzy 2: Shipwreck Showdown), 7645 (A Kingdom for Keflings), 7645 (Banjo-Kazooie: Nuts & Bolts), 7776 (Peggle), 9328 (NieR), 9328 (Sonic & SEGA All-Stars Racing), 11164 (Blur), 20209 (Bangai-O HD: Missile Fury), 20209 (Bejeweled Blitz LIVE), 20764 (Bejeweled 3), 20871 (Zuma's Revenge!), 21076 (Sonic Adventure 2), 21173 (NiGHTS into Dreams...), 21256 (Peggle 2) |
@@ -293,9 +302,9 @@ The first ones to look for in a new game: every game links this code from its XD
 | strcmp | C runtime | 6132 (Project Gotham Racing 4) |
 | strcpy | C runtime | 6132 (Project Gotham Racing 4) |
 | strlen | C runtime | 6132 (Project Gotham Racing 4) |
-| strstr | C runtime | 2571 (Feeding Frenzy), 6132 (Project Gotham Racing 4) |
+| strstr | C runtime | 2571 (Feeding Frenzy), 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | wcscmp | C runtime | 6132 (Project Gotham Racing 4), 7645 (A Kingdom for Keflings) |
-| wcslen | C runtime | 6132 (Project Gotham Racing 4) |
+| wcslen | C runtime | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | word copy | C runtime | 5632 (Beautiful Katamari) |
 | xaudio glue | C runtime | 6132 (Project Gotham Racing 4) |
 | *this = a new critical section | C++ runtime | 2099 (Project Gotham Racing 3) |
@@ -346,10 +355,10 @@ The first ones to look for in a new game: every game links this code from its XD
 | [sdk 5 Direct3D-side] BitWriter: bit writer: the low bits... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] BlockCopy128: block copy by 128-byt... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] BlockFill128: block fill by 128-byt... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
-| [sdk 5 Direct3D-side] ChunkCopyAligned: 128-byte chunk co... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
-| [sdk 5 Direct3D-side] ChunkCopyAlignedZ: 128-byte chunk c... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
+| [sdk 5 Direct3D-side] ChunkCopyAligned: 128-byte chunk co... | Direct3D / XGraphics | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
+| [sdk 5 Direct3D-side] ChunkCopyAlignedZ: 128-byte chunk c... | Direct3D / XGraphics | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] ChunkCopyAnySrc: 128-byte chunk cop... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
-| [sdk 5 Direct3D-side] ChunkCopyAnySrcZ: 128-byte chunk co... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
+| [sdk 5 Direct3D-side] ChunkCopyAnySrcZ: 128-byte chunk co... | Direct3D / XGraphics | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] ColorKeyClear: colour-key clear ove... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] Float32To16: float array to half-fl... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] Float32To16Strided: float array to... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
@@ -360,7 +369,7 @@ The first ones to look for in a new game: every game links this code from its XD
 | [sdk 5 Direct3D-side] MatrixScaling: diagonal matrix from... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] MatrixTranslation: identity with a... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] PlaneFromPointNormal: plane from a... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
-| [sdk 5 Direct3D-side] SetLastError: stores r3 as the thre... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
+| [sdk 5 Direct3D-side] SetLastError: stores r3 as the thre... | Direct3D / XGraphics | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] SetLastErrorThunk: one branch to 82... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] StatusToError: kernel status code t... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
 | [sdk 5 Direct3D-side] Vec2Normalize: 2-vector normalise (... | Direct3D / XGraphics | 6132 (Project Gotham Racing 4) |
@@ -726,10 +735,10 @@ The first ones to look for in a new game: every game links this code from its XD
 | zlib inflate_trees_bits | XAudio / XMA | 2099 (Project Gotham Racing 3) |
 | zlib inflate_trees_dynamic | XAudio / XMA | 2099 (Project Gotham Racing 3) |
 | zlib inflate_trees_fixed | XAudio / XMA | 2099 (Project Gotham Racing 3) |
-| xaudio glue | XAudio2 / XMA | 6132 (Project Gotham Racing 4) |
+| xaudio glue | XAudio2 / XMA | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | xaudio per-voice state-variable filter | XAudio2 / XMA | 7645 (Banjo-Kazooie: Nuts & Bolts) |
 | xaudio routine | XAudio2 / XMA | 6132 (Project Gotham Racing 4) |
-| xaudio sample loops | XAudio2 / XMA | 6132 (Project Gotham Racing 4) |
+| xaudio sample loops | XAudio2 / XMA | 5632 (Beautiful Katamari), 6132 (Project Gotham Racing 4) |
 | xaudio submix effect | XAudio2 / XMA | 6132 (Project Gotham Racing 4), no code |
 | xaudio's ramped channel mix | XAudio2 / XMA | 7645 (Banjo-Kazooie: Nuts & Bolts) |
 

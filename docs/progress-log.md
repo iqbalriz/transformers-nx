@@ -72,3 +72,6 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-10 14:xx-15:4x: the user's decisions: MSAA stays off, "Game" precision. "Game" made the compiled default
   (0a447d67), PGO trained again with it (the user's second session), use2 555c5ed0; console_run14 against run 13:
   56.08 against 55.86 fps, GPU 16.67 against 16.90 ms. Installer release (e20b0c8) and package rc3 with it.
+- 2026-12-18 afternoon: the base's 8f48c3d5..14672d47 (ports 906-948, 4 commits) merged by docs/syncing-a-port-prompt.md;
+  generator, codegen, post_codegen (batch 8), PC, uam (patch 19), shaders (package unchanged), Switch rebuilt;
+  verify_m948 0 differences, emu_m948 0 errors. Record: docs/ultimate-sync.md.

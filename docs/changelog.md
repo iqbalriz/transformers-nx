@@ -1269,8 +1269,8 @@ Ports 1-43 are the first round: the universal fixes of the other ports' renderer
   d into the index, so every access off one register shares the one add and carries d as its immediate; the same
   address as before, and port 891's 32-bit wrap for a negative d stays. Switch template only; it takes effect at a
   port's next code generation. A guest body built with devkitA64: the old split form 62 instructions, 891's 63, 891's
-  with this 62. Console (Beautiful Katamari, the old split form against 891's wrap with this): job pool -2.9 %, render
-  -1.5 %, main the same. `REX_ADDR_SHARED_OFF` (compile definition) gives 891's form.
+  with this 62. Console (Beautiful Katamari, ABBA against 891's form, four runs): main -1.2 %, job pool -0.8 %, render
+  +1.5 %, all threads the same. `REX_ADDR_SHARED_OFF` (compile definition) gives 891's form.
 - Port 905: LSFG's menu rows for its flow scale and the generated frame's size, handheld and TV apart (the user: "Give
   an option in the in-game menu to edit the LFSG flow scale, and the resolution of the generated frame for both
   handheld and docked invidually spereately"). "LSFG motion detail" sets `renut_lsfg_flow` (Full 1 / Half 2 / Quarter
@@ -1280,3 +1280,67 @@ Ports 1-43 are the first round: the universal fixes of the other ports' renderer
   Console: the rows set through the pad, the generator made anew at 960x540 flow 1/2, the values saved and loaded
   again; Ryujinx byte checks at every size and flow, handheld and docked, none different. Menu text in twelve
   languages, not proof-read by native speakers.
+- Port 906: game-code batch 8's 27 universal codegen edits as one post-codegen step, `tools/codegen_batch8.py` (the last step that touches
+  `app/generated`, after `fixed_ctx.py`; the user: "put them in the base"). Ideas 275 and up were written as text edits of the finished tree and
+  screened by the predictor; the 27 kept (stack accesses with a negative displacement off the shared base add, displacement-0 accesses in the plain form,
+  loads made of just-stored bytes, store cards at the base page and merged across exits, two stores as one, `fmadds` by float compares, constant shuffles,
+  blends, unaligned vector loads, no clamp after the generator's own shift masks, the indirect-call site words and `RexCallTarget`, trail visits in one asm,
+  and the branch hints of idea 449, 451, 454 and 456) ran on the console as one build against the same tree without them (Beautiful Katamari): main
+  thread -1.4 %, job pool -1.5 %, render thread -2.0 %. Switches: `RENUT_CODEGEN_BATCH8=0` (none), `RENUT_CODEGEN_BATCH8=i310,...` (only these),
+  `RENUT_CODEGEN_BATCH8_OFF=i412,...` (these off); with an edit off the output is what the other 26 give. Run on the console-tested tree the tool's
+  output is byte for byte what the 27 scripts made of it (3,195 files; `tools/tests/codegen_batch8_test.py`). No source file is edited. A second run on
+  the tool's own output changes nothing. `docs/game-code-ideas.md`, "Batch 8".
+- Port 907: Project Gotham Racing 4's SDK library natives on Beautiful Katamari, ported by `tools/port_natives.py` (the user: "put pgr4s new library natives in
+  katamari"). The tool maps two games' addresses through function pairs that are the same instructions apart from addresses and ports each native with every address
+  replaced; it refuses a native whose address does not map, whose function's call closure differs between the games (45: an older XDK callee) or whose function saves
+  registers below r1 the native does not write (28). 108 ported (C runtime 19, XGraphics 4, XAudio2 / XMA 85), with their hand.txt and localized.txt lines.
+  `tools/localize_native.py`: a copy header's `Calls_` structs are declared before any of them (a struct named one written after it). PC guard: 52 natives
+  compared 1.76 M times, no difference. Console A/B 661, three runs: all threads about -0.93 ms a frame (-4.4 %), main about -3.5 % (-0.7, -5.1, -4.6 %). Switches: CMake
+  `RENUT_KATAMARI_SDK_NATIVES`, toml `katamari_sdk_natives_off` (a bit a group). The natives library has their rows under Beautiful Katamari.
+- Port 908: the run-ahead helper (the redesign table's T14), ON (the user: "I want t14 on by default"): a game's `run` prefetch rules post where their loop is into a ring
+  of the thread's own and a helper on core 3 asks for the entries ahead (`rex/runahead.h`, `sdk/src/core/runahead.cpp`, `tools/prefetch_ahead.py`
+  kind `run`); CMake `RENUT_RUNAHEAD`, toml `memory_runahead`. Made cheap on the console: 22.4 % -> 3.4 % of core 3 (a 50-microsecond period,
+  incremental asks, 12 entries further ahead, rules whose entries are no pointers dropped by the helper itself). Beautiful Katamari's 39
+  rules. In-run A/B 660: the whole of T14 (posts and asks) main -2.6 %, the asks alone about -2.4 %; built apart it moved the layout (+0.45 %).
+  `docs/memory-predictor.md`, "The run-ahead helper".
+- Port 909: the redesign table's T4, OFF: Beautiful Katamari's hand natives can move 16 bytes at a time through a NEON q register
+  instead of an inline memcpy (app/src/cpu/hot/banjo_hand_natives.h: detail::B16T<bool>, WithB16; CMake RENUT_HAND_B16_NEON). Off:
+  the console did not show it faster (two plain builds +2.5 % and +1.4 % on main, the layout moved; the in-run A/B 662 with CMake
+  RENUT_HAND_B16_AB -5.4 % and +0.7 % in two runs of light scenes). Also `tools/runahead_rules.py` (+ `tools/guest_shape.py`): a game's
+  T14 `run` rules from the shape of its code, ranked by tools/miss_left.py's waits; the porting and rebasing prompts make them (and the
+  prefetch rules) with the predictor.
+- Port 906, a fix (pgr3-nx's report, 2026-12-18): idea 310 wrote REX_R1 into the copies but defined it only in the pch's Switch branch,
+  so every PC build of a regenerated tree stopped at "use of undeclared identifier 'REX_R1'"; the PC / Mac branch now defines it as the
+  plain u32 (the same address; the Switch's code unchanged). tools/tests/codegen_batch8_test.py: test_i310_pc_branch; the equivalence
+  check leaves that one line out.
+- Port 906, a second fix (pgr3-nx's report, 2026-12-18; a wrong result): idea 359 rewrote two interleaved vec3 loads into nested scopes
+  of the same names, so the outer one's REX_VEC3_LOAD read the inner one's address (pgr3-nx's guarded PC run: sub_821F1FB0's copy
+  wrote another float; PGR3 10 copies, PGR4 12; Beautiful Katamari 28 of its 98 rewrites, in 13 files, the console-tested build
+  included). A stretch that overlaps one rewritten already, or holds a rewrite of an earlier run, stays as it was: 70 rewrites, none
+  nested, a second run writes nothing. Tests: test_i359_interleaved_not_nested (fails on the old tool); the equivalence check lets only
+  the scripts' nested files differ and finds no nest in the tool's.
+- Ports 910-921: The Evil Within's (github.com/BanhMi93P/evil_within-nx dbd9f88a, GPL-3.0) general fixes, audited and hardened
+  (the user, 2026-12-18: "port audit and harden from these 3"). On: an OpenFile miss under a writable folder asks the host once
+  more (911, the save header made behind the cache), the vertex fetch's lead taken only where readable (913, a whole buffer was
+  zeroed), shader loop counts and starts as unsigned bytes (915, as Xenos), setGradientsH / V and register-gradient fetches
+  (916; narrowed at the merge to computed-LOD fetches and declared only where used), the generator's kept file times counting
+  the included tomls (917). Build settings with the old values: RENUT_FAST_PIPELINES (914), switch_shaders.ps1 -PcBuild (918),
+  LIBNX_ROOT (919). Off: the audio threads on the system core (910), XamContentResolve (912), dirty block-rows for compressed
+  and mipped textures (920), 5:6:5 textures as the Xenos expands them (921). 915 and 916 change shader text: rebuild a game's
+  shader package and DKSH cache after the sync. ultimate-fixes.md rows 910-921.
+- Ports 930-944: MUA2-nx's (github.com/FurryLilManChild/MUA2-nx 0.5.0 d16a208d, GPL-3.0) general fixes, audited and hardened. The
+  horizon waits file gets ports 727 and 674's rules (930, 931) and an optional semaphore spin (932, off); an output gain with a
+  soft limit (933, 1.0 = none), a second game-menu button set (934, empty), the quit-to-main-menu crash fixed (935: the host
+  threads paused and the code blocks' swap undone before hbloader takes the NRO back; on, not console-tested here), the build
+  stamp from the last code commit (936), a colour resolve read as a 3D LUT written back to guest memory (937, on), 16-bit
+  fixed-point targets as FP32 or SNORM (938, 939: off here, on in MUA2's toml), sub-1x variants for the DKSH cache tool (940),
+  and four tools (941 member write-backs, 942 the blank-frames dump, off; 943 PNG statistics; 944 RenderDoc textures). Its GPU
+  boost, sys-clk and CPU boost left out (no clock changes from peer ports). MUA-nx 0.9 (af589619) brought nothing general (its
+  camera, heap lock and update zip are MUA's). ultimate-fixes.md rows 930-944.
+- Port 945: MAKO Scaler as banjo_renut_upscale_filter 6 (the game menu's Upscaling row), in three forms on by default (FP16, fast,
+  plain, each falling back to the next) with renut_mako_sharpness and the flat test renut_mako_flat (not exact, on at the user's
+  word). Port 946: uam patch 19, TEXS.F16 and TLDS.F16 (packed halves straight from samples and texel loads; every other host
+  shader byte-identical). Port 947: Beautiful Katamari's SMAA, FXAA and upscale hooked (banjo_renut_composite_after_ps,
+  banjo_renut_ui_follow_ps, its built-in settings). ultimate-fixes.md rows 945-947.
+- Port 948: MAKO's sharpness in the game menu (a row under Upscaling, 0.0-1.0 in tenths, live, 12 languages). MAKO on the console
+  (540p to 720p handheld, ms a pass): FP16 1.50, fast 1.84, plain 2.33 against FSR 1 Full 2.31 and FSR 1 Lite 1.67.

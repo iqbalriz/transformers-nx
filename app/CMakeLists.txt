@@ -349,6 +349,14 @@ option(RENUT_TRAIL_SHORT_WRITE "The trail entry without the null test (port 801)
 if(NOT RENUT_TRAIL_SHORT_WRITE)
     add_compile_definitions(REX_TRAIL_CBZ)
 endif()
+#   - RENUT_KATAMARI_SDK_NATIVES (2026-12-17, tools/port_natives.py): the XDK library natives of Project Gotham Racing 4 (C runtime,
+#     XAudio, XAudio2 / XMA, Direct3D's XGraphics) ported for the functions that are the same instructions here
+#     (app/src/cpu/hot/sdk/katamari_sdk_*_natives.h; their hand.txt lines come last). OFF: none of the headers is included, the
+#     wrappers decline and the recompiled originals run. Run time: toml key katamari_sdk_natives_off, a bit a group.
+option(RENUT_KATAMARI_SDK_NATIVES "The SDK library natives ported from PGR4 (tools/port_natives.py); OFF: not included" ON)
+if(RENUT_KATAMARI_SDK_NATIVES)
+    add_compile_definitions(RENUT_KATAMARI_SDK_NATIVES=1)
+endif()
 #   - RENUT_PREFETCH_AB (port 798): a measurement build: the rule groups of app/src/cpu/hot/prefetch_ab.txt switched off and on
 #     by the in-run A/B (targets 630 to 639, banjo_renut_ab_targets). A test of a global before each grouped rule; OFF: none.
 option(RENUT_PREFETCH_AB "Measurement build: the prefetch rule groups follow the in-run A/B (targets 630-639)" OFF)
@@ -361,6 +369,31 @@ endif()
 option(RENUT_PREFETCH_FAR "The prefetch rules' far offsets (pldl2keep); OFF: left out, a measurement" ON)
 if(NOT RENUT_PREFETCH_FAR)
     add_compile_definitions(RENUT_PREFETCH_NO_FAR)
+endif()
+#   - RENUT_RUNAHEAD (the redesign table's T14, 2026-12-17; ON at the user's word, 2026-12-18: "I want t14 on by default"; an existing
+#     build folder keeps its cached value: cmake -DRENUT_RUNAHEAD=ON <folder>): a game's `run` prefetch rules post where
+#     their loop is into a ring, and a helper thread on core 3 asks for the entries ahead of it (rex/runahead.h, sdk/src/core/runahead.cpp;
+#     the cvar memory_runahead turns the helper on). OFF: the posts are not there at all.
+option(RENUT_RUNAHEAD "Switch: the run-ahead helper's posts at a game's `run` rules (T14; exact: prefetches only)" ON)
+if(RENUT_RUNAHEAD)
+    add_compile_definitions(RENUT_RUNAHEAD)
+endif()
+#   - RENUT_RUNAHEAD_AB_POSTS (2026-12-18, a measurement build): no post while the in-run A/B has target 660 off, so the A/B weighs the
+#     whole of T14 (the posts and the helper's asks) against nothing in one run (a load and a branch a post in both halves).
+option(RENUT_RUNAHEAD_AB_POSTS "Measurement build: the run-ahead posts follow the in-run A/B's target 660" OFF)
+if(RENUT_RUNAHEAD AND RENUT_RUNAHEAD_AB_POSTS)
+    add_compile_definitions(RENUT_RUNAHEAD_AB_POSTS)
+endif()
+#   - RENUT_HAND_B16_NEON / RENUT_HAND_B16_AB (the redesign table's T4, 2026-12-18): Katamari's hand natives move 16 bytes at a time
+#     through a NEON q register instead of an inline memcpy (app/src/cpu/hot/banjo_hand_natives.h, detail::WithB16). _AB, a
+#     measurement build: the NEON form except in the off half of the in-run A/B's target 662. Both OFF: the memcpy form, as before.
+option(RENUT_HAND_B16_NEON "Katamari's hand natives: 16-byte moves through NEON q registers (T4)" OFF)
+option(RENUT_HAND_B16_AB "Measurement build: the T4 form follows the in-run A/B's target 662" OFF)
+if(RENUT_HAND_B16_NEON)
+    add_compile_definitions(RENUT_HAND_B16_NEON)
+endif()
+if(RENUT_HAND_B16_AB)
+    add_compile_definitions(RENUT_HAND_B16_AB)
 endif()
 option(RENUT_PREFETCH_AHEAD_L2 "RENUT_PREFETCH_AHEAD's lines into the L2 cache only" OFF)
 if(RENUT_PREFETCH_AHEAD_L2)
@@ -609,10 +642,18 @@ else()
     set(RENUT_BUILD_KIND "pc")
 endif()
 set(RENUT_BUILD_STAMP_DIR "${CMAKE_CURRENT_BINARY_DIR}/build_stamp")
+# Port 936 (mua2-nx): the stamp names the last commit that changed code (docs and the NRO's icon and version left out), so a docs-only
+# commit relinks nothing. OFF: the stamp is HEAD and any uncommitted edit, as before.
+option(RENUT_BUILD_STAMP_CODE_ONLY "Build stamp = the last commit that changed code (docs, *.md, icons and nro_version.cmake left out)" ON)
+if(RENUT_BUILD_STAMP_CODE_ONLY)
+    set(RENUT_BUILD_STAMP_CODE_ONLY_VALUE 1)
+else()
+    set(RENUT_BUILD_STAMP_CODE_ONLY_VALUE 0)
+endif()
 add_custom_target(renut_build_stamp
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${RENUT_BUILD_STAMP_DIR}"
     COMMAND "${CMAKE_COMMAND}" "-DOUT=${RENUT_BUILD_STAMP_DIR}/build_stamp.h" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}/.."
-            "-DKIND=${RENUT_BUILD_KIND}" "-DNAME=${RENUT_GAME_NAME}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_stamp.cmake"
+            "-DKIND=${RENUT_BUILD_KIND}" "-DNAME=${RENUT_GAME_NAME}" "-DCODE_ONLY=${RENUT_BUILD_STAMP_CODE_ONLY_VALUE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_stamp.cmake"
     BYPRODUCTS "${RENUT_BUILD_STAMP_DIR}/build_stamp.h"
     VERBATIM)
 add_dependencies(renut renut_build_stamp)
@@ -782,6 +823,26 @@ option(SASRT_HOT_MERGED_STORES "Localized copies: merged unaligned vector stores
 option(SASRT_HOT_LR_ELIDE "The bulk copies (every shard): the link register's dead moves left out (REX_LR_MOVES_ELIDE)" OFF)
 option(SASRT_HOT_PREFETCH "Localized copies: a prefetch after a loop's next-pointer load (REX_PREFETCH_GUEST)" ON)
 option(SASRT_HOT_CARD_RUNS "The bulk copies (every shard): store cards marked per run of stores to a page" ON)
+# Port 914 (evil_within-nx dbd9f88a): the renderer's fast-pipeline table (a draw's pipeline found again by its hot key
+# from one frame to the next; renut_engine/gpu/render/draw.cpp kFastPipelines, in the banjo_renut_gpu target). 4096 = the
+# base's size (an entry is about 320 bytes: 4096 -> 1.3 MB of the heap, 16384 -> 5 MB). A scene with more than 4096
+# different pipelines a frame evicts them (the evil_within-nx peer uses 16384). A power of two, 512..65536; anything
+# else is refused (the default stays).
+set(RENUT_FAST_PIPELINES "4096" CACHE STRING "Renderer: entries of the fast-pipeline table (a power of two, 512..65536)")
+set(_fp_ok OFF)
+if(RENUT_FAST_PIPELINES MATCHES "^[0-9]+$" AND RENUT_FAST_PIPELINES GREATER_EQUAL 512 AND RENUT_FAST_PIPELINES LESS_EQUAL 65536)
+    math(EXPR _fp_bits "${RENUT_FAST_PIPELINES} & (${RENUT_FAST_PIPELINES} - 1)")
+    if(_fp_bits EQUAL 0)
+        set(_fp_ok ON)
+    endif()
+endif()
+if(_fp_ok)
+    if(NOT RENUT_FAST_PIPELINES EQUAL 4096 AND TARGET banjo_renut_gpu)
+        target_compile_definitions(banjo_renut_gpu PRIVATE RENUT_FAST_PIPELINES=${RENUT_FAST_PIPELINES})
+    endif()
+else()
+    message(WARNING "RENUT_FAST_PIPELINES=${RENUT_FAST_PIPELINES} is not a power of two from 512 to 65536: 4096 is used")
+endif()
 if(NOT SASRT_HOT_MERGED_STORES)
     target_compile_definitions(renut PRIVATE SASRT_HOT_MERGED_STORES_OFF)
 endif()
@@ -1500,13 +1561,19 @@ if(REXGLUE_PLATFORM_SWITCH)
         set(_nxv_out "${CMAKE_CURRENT_BINARY_DIR}/nxvideo")
         file(MAKE_DIRECTORY "${_nxv_out}")
         set(_nxv_keep)
+        # Port 919: a libnx given as LIBNX_ROOT (the toolchain checks the same two files) is searched first.
+        set(_nxv_libnx_inc)
+        if(NOT "${LIBNX_ROOT}" STREQUAL "" AND NOT "${LIBNX_ROOT}" STREQUAL "${DEVKITPRO}/libnx"
+           AND EXISTS "${LIBNX_ROOT}/switch.specs" AND EXISTS "${LIBNX_ROOT}/lib/libnx.a")
+            set(_nxv_libnx_inc "-I${LIBNX_ROOT}/include")
+        endif()
         foreach(_s nxv_open nxv_decode nxv_flush nxv_close nxv_is_hw nxv_version nxv_stats nxv_options)
             list(APPEND _nxv_keep "--keep-global-symbol=${_s}")
         endforeach()
         add_custom_command(OUTPUT "${_nxv_out}/nxvideo.o"
             COMMAND "${CMAKE_C_COMPILER}" -O2 -ffunction-sections -fdata-sections -march=armv8-a+crc+crypto
                     -mtune=cortex-a57 -mtp=soft -ftls-model=local-exec -fPIE -D__SWITCH__ -DNX -D_GNU_SOURCE
-                    "-I${_nxv_pl}/include" "-I${DEVKITPRO}/libnx/include" -c "${_nxv_src}/nxvideo.c" -o "${_nxv_out}/shim.o"
+                    "-I${_nxv_pl}/include" ${_nxv_libnx_inc} "-I${DEVKITPRO}/libnx/include" -c "${_nxv_src}/nxvideo.c" -o "${_nxv_out}/shim.o"
             COMMAND "${CMAKE_LINKER}" -r -o "${_nxv_out}/full.o" "${_nxv_out}/shim.o"
                     --start-group "${_nxv_pl}/lib/libavcodec.a" "${_nxv_pl}/lib/libavutil.a" --end-group
             COMMAND "${CMAKE_OBJCOPY}" ${_nxv_keep} "${_nxv_out}/full.o" "${_nxv_out}/nxvideo.o"
