@@ -2065,3 +2065,37 @@ beside the NRO kept their sizes. sync905/ stays on the card (4.8 MB; game data, 
 
 Not yet: a console run of use905 against run 23 (1.2.0) and console_test905 (the user's word), the installer
 (translator, shader files, this NRO), a version number, pushes.
+
+### Console run 24: PGO 6 (use905) against 1.2.0 (run 23) (2026-12-18 11:35, the user: "Console run")
+
+out/console_runs/console_run24: E:\trpgo\use905 (909d2663..., the tree of 4e5c0be9's profile), console_test905's
+toml_a (run 23's toml, the shipped settings with logging, plus the sync905/ keys; the cache there warm from test905),
+handheld. The training stream on the card matched the PC's copy first (941f7fc9). renut_030.log (3,492,233 bytes):
+
+- 0 error lines; the prefetch self-test "0, and the program goes on"; 14 movies opened and closed (the user skipped
+  them: 23-132 frames each), 0 damaged; **0 run-time compiles** (0 draws waited).
+- Gameplay windows (500 draws a frame or more; dynamic resolution off in all three runs: native 720 lines):
+
+| run | build | windows | fps (10th percentile, lowest) | render thread ms | GPU ms | draws a frame |
+|---|---|---|---|---|---|---|
+| **24** | base 905, PGO 6 + LTO | 65 | **38.1** (29.8, 24.3) | **10.2** | **17.3** | 2,232 |
+| test905 | base 905, no PGO, no LTO | 34 | 32.5 (25.3, 23.2) | 16.9 | 19.6 | 2,271 |
+| 23 | 1.2.0's tree, PGO 5 + LTO | 67 | 32.0 (23.6, 19.0) | 11.0 | 19.2 | 2,259 |
+
+  By draws a frame (the scenes differ between sessions), run 24 against run 23:
+
+| draws a frame | run 24 fps / render / GPU (us a draw) | run 23 fps / render / GPU (us a draw) |
+|---|---|---|
+| 500-1800 | 44.2 / 7.7 / 14.3 (9.85) | 38.7 / 7.7 / 14.9 (11.42) |
+| 1800-2200 | 39.1 / 9.7 / 17.7 (8.72) | 33.8 / 10.6 / 18.4 (9.14) |
+| 2200-2600 | 35.7 / 10.6 / 17.5 (7.36) | 30.3 / 11.5 / 20.0 (8.52) |
+| 2600 and more | 33.0 / 12.6 / 20.0 (6.72) | 27.0 / 13.5 / 22.4 (7.24) |
+
+- Reading: 14-22 % more frames in every band. The GPU's time a draw is 5-14 % lower (the base's Renut work since
+  1.2.0's tree; test905's higher GPU times came with its 297 run-time compiles, the draws on generic variants
+  meanwhile), the render thread 0.9-1.0 ms a frame lower with PGO 6 (against 16.9 ms without PGO). Another session
+  and route than run 23, so the bands are the fairer reading, not the totals.
+- The card has 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched.
+
+Not yet: the installer (the base's translator and uam, the shader files, this NRO), a version number, pushes (the
+user's word).
