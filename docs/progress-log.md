@@ -79,3 +79,5 @@ One line per step, newest last. Times are local (the PC's clock).
   29 rules; verify_run1 0 differences, emu_run1 0 errors (the helper dropped 13 rules itself). Recordings deleted.
 - 2026-12-19 night: PGO 7 on the synced tree with the T14 rules: gen948, the user's training (stream 40d6b910), 545
   .gcda, use948 (4e3f3f3c...) with no mismatch; Ryujinx 0 errors; the card restored.
+- 2026-12-19 early: console run 25, use948 (PGO 7) against run 24: 38.8 against 38.1 fps (+5.8 % in the heaviest
+  band), 0 errors; the run-ahead helper kept 17 of its 29 rules on the console. Card restored.

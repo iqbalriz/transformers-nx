@@ -2156,3 +2156,39 @@ As docs/memory-predictor.md says, on the tree synced to the base's 14672d47 (b52
   card's pgo/ folder.
 
 Not yet: a console run of use948 against run 24 (use905), the run-ahead A/B, the installer, a version number, pushes.
+
+### Console run 25: PGO 7 (use948) against PGO 6 (run 24) (2026-12-19 01:4x, the user: "Console run")
+
+out/console_runs/console_run25: E:\trpgo\use948 (4e3f3f3c..., the tree of 20b24630's profile: the base synced to
+14672d47, the 29 run-ahead rules, PGO 7), run 24's toml (toml_run25.toml = toml_run24.toml, 39e9ce43: the shipped
+settings with logging, the sync905/ keys), handheld. renut_031.log (3,355,003 bytes):
+
+- 0 error lines; the prefetch self-test "0, and the program goes on"; 14 movies closed, 0 damaged; the uam self-test
+  in 3 ms (the cache warm).
+- The run-ahead helper on core 3 (0x8) with 29 rules: 84.6 M posts, 126 M lines asked for in the session. 17 rules
+  found an object in 25-97 % of their peeks (rule 28, 822F5C84 in sub_822F5BD8, 97 %; rule 25, 822F4F6C, 84 %; rule
+  1, 820D56A0, 89 %); 12 fell under 10 % and the helper left them alone (rules 2-4, 6-8, 14, 19, 20, 22, 27, 29: the
+  console agrees with Ryujinx on all but 11-13 and 15-16, which the console's gameplay reached and found objects in).
+- Gameplay windows (500 draws a frame or more):
+
+| run | build | windows | fps (10th percentile, lowest) | render thread ms | GPU ms | draws a frame |
+|---|---|---|---|---|---|---|
+| **25** | base 948, run-ahead rules, PGO 7 + LTO | 61 | **38.8** (32.0, 24.9) | **10.0** | 17.5 | 2,220 |
+| 24 | base 905, PGO 6 + LTO | 65 | 38.1 (29.8, 24.3) | 10.2 | 17.3 | 2,232 |
+
+  By draws a frame, fps / render thread ms / GPU ms (GPU microseconds a draw):
+
+| draws a frame | run 25 | run 24 |
+|---|---|---|
+| 500-1800 | 44.3 / 7.7 / 15.2 (9.86) | 44.2 / 7.7 / 14.3 (9.85) |
+| 1800-2200 | 39.4 / 9.3 / 17.1 (8.65) | 39.1 / 9.7 / 17.7 (8.72) |
+| 2200-2600 | 37.0 / 10.6 / 18.4 (7.62) | 35.7 / 10.6 / 17.5 (7.36) |
+| 2600 and more | 34.9 / 12.1 / 19.2 (6.65) | 33.0 / 12.6 / 20.0 (6.72) |
+
+- Reading: +1.8 % overall, the same in the lighter bands and +3.6 % / +5.8 % in the two heaviest; the 10th percentile
+  +7 %. GPU time a draw the same within 3 %. Two sessions and routes: within what a session's route moves, except
+  perhaps the heaviest band. The base's batch 8, the run-ahead helper and PGO 7 are all in it; the helper's own share
+  needs the in-run A/B (a build with CMake RENUT_RUNAHEAD_AB_POSTS, docs/memory-predictor.md).
+- The card has 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched.
+
+Not yet: the installer, a version number, pushes (the user's word).
