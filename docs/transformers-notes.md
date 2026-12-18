@@ -2005,3 +2005,32 @@ the wait thunk sub_82591990 gives that one wait (LR 0x82593120) a 33 ms timeout.
 which costs nothing while it still answers E_PENDING. The game's other slot-176 waits are unchanged. Ryujinx with an
 empty DKSH cache: emu_hangfix20-23, 4 of 4 ran through (10-11 fps lines; the three movies closed with 311, 201-206
 and 122-168 frames, 0 damaged); 0 errors.
+
+## Console run of the test build: the hang's fix on the console (2026-12-18 07:49, the user: "Run console test")
+
+out/console_runs/console_test905: renut.nro d5b6adb7... (the tree of d03747e6: release shaders, no PGO, no LTO) as
+transformers-nx.nro, toml_a.toml as transformers.toml, sync905/ on the card (its four files put and matched). Before:
+the card's NRO matched 1.1.0 (a7d85498) and its toml the user's ea9cb55f (saved in card_saved/). About 9.5 minutes,
+the user playing from the start into gameplay. renut_029.log (2,390,127 bytes):
+
+- **Movies: 7 opened, 7 closed** (311, 381, 3655, 195, 59, 44, 39 frames), 0 not decoded. The intro (3655 frames) has
+  2 frames FFmpeg flags as damaged, as in console_hevc1 (2026-12-10): the file's own, not this build.
+- 0 error lines. The warnings are the game's own missing files (D:\SHADERS, a few XMA impacts) and SLOW reads.
+- Gameplay windows (500 draws a frame or more), against run 23 (PGO 5, 1.2.0's build) and sync662 (no PGO, base 662):
+
+| run | build | windows | fps (10th percentile, lowest) | render thread ms | GPU ms | draws a frame |
+|---|---|---|---|---|---|---|
+| **test905** | base 905, no PGO, no LTO | 34 | **32.5** (25.3, 23.2) | 16.9 | 19.6 | 2,271 |
+| 23 | 1.2.0's tree, PGO 5 + LTO | 67 | 32.0 (23.6, 19.0) | 11.0 | 19.2 | 2,259 |
+| sync662 | base 662, no PGO, no LTO | 68 | 55.5 (50.1, 44.0) | 11.4 | 17.0 | 1,086 |
+
+  The same frame rate as run 23 at the same draws: the GPU is the limit. Without PGO the render thread takes 16.9 ms
+  a frame (7.4 us a draw, against sync662's 10.5 and run 23's 4.9); under the GPU's 19.6, so a release needs PGO
+  trained on this tree for headroom, not for frames.
+- **Run-time shader compiles: 297** (0 failed), from 07:53 (the first level) on; 98 draws waited for one, 13.1 s in
+  all. The DKSH cache in sync905/ came from two Ryujinx runs that did not reach as far: it grew on the card from
+  1,491,672 to 2,925,264 bytes (and the pipeline list from 1,173,490 to 1,798,782), so a second run starts warm.
+  Run 23 had 0 because its cache was warm.
+
+After the run: the card's NRO 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched; the player's files
+beside the NRO kept their sizes. sync905/ stays on the card (4.8 MB; game data, the card only).
