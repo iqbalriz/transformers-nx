@@ -2192,3 +2192,58 @@ settings with logging, the sync905/ keys), handheld. renut_031.log (3,355,003 by
 - The card has 1.1.0 (a7d85498) and the user's toml (ea9cb55f) back, both matched.
 
 Not yet: the installer, a version number, pushes (the user's word).
+
+## 1.3.0 and the installer (2026-12-19, the user: "Make the release")
+
+**The NRO's version.** 1.3.0 (app/CMakeLists.txt VERSION). First the PGO 7 build (use948) repacked: nacptool, the NACP
+UTF-8 patch and elf2nro as the build's own POST_BUILD, on its renut.stripped.elf (a 1.2.0 repack gives use948's NRO
+byte for byte; 1.3.0 differs in one byte). Then the shaders below were added, which changes only the shader tables:
+E:\trpgo\use948 rebuilt with the same profile (`-DBANJO_PGO_DIR_IN_PLACE=E:/trpgo/pgo-inplace948`): 7 build steps,
+no profile mismatch, tools/pgo_profile_check.py every function in the profile. The 1.3.0 NRO is that build's own
+(VERSION 1.3.0 in the build): E:\trpgo\use948_v130\renut_1.3.0.nro, 70,338,812 bytes, sha256 63ffdc4c... The run-25
+NRO is kept beside it (renut_use948_run25.nro).
+
+**Missing shaders on later maps** (the user: "there are still like shader missing on some maps, the example is on
+decepticon map"). On the Decepticon campaign's desert map the ground was black on 1.1.0 and on use948 alike
+(out/console_runs/shots, console_run26). renut_032.log: "DRAWS NOT DRAWN: 60,000-79,000 (no host shader ...)" every
+10 s, and "Shader ... is not in the shader cache: captured to /switch/transformers-nx/shader_capture/...": the game
+builds these shaders at run time from TRANS.DAT on maps no earlier run had reached (the same case as the Unlocks
+Pack's 29, 2026-12-09). The `D:\SHADERS\0X...` opens that fail beside them are the game's own cache path (no such
+folder on the disc): not the cause.
+- Round 1: the card's shader_capture/ (101 files, copied by the user to E:\trpgo\shader_capture_1219): 72 not in
+  out/renut_shader_dump (28 captured on 2026-12-12 on other maps, 44 on 2026-12-19). Added to the dump (267 to 339)
+  and to out/transformers_shader_records.json as a third nro_shaders list. app/out/pc/renut_gpu/shader_cache.cpp
+  moved aside and tools/build_pc.bat (the PC table made again), tools/switch_shaders.ps1 (339 compiled, 0 failed),
+  tools/renut_release_shaders.py --keep out/transformers_shader_records.json (278 in the NRO), the release NRO again.
+  The card: the ground draws (the user).
+- Round 2: the user played three more maps with missing parts: 109 more captures (E:\trpgo\shader_capture_1219b):
+  the dump 339 to 448, 387 in the NRO; switch_shaders 448 compiled, 0 failed. The user: "All draw now".
+- Ryujinx emu_v130 and emu_v130b (the native package and cache in sync948/): 0 errors, 0 draws not drawn, 0 shaders
+  missing. The scripted route does not reach those maps: the console did.
+- Still possible: a map nobody has played yet may make shaders none of these runs made; they are captured the same way
+  for the next build. An unpacker for TRANS.DAT would find them all up front.
+
+**The card keeps the newest build** (the user: "always give me the newest one"; "just replace it with the default and
+new one"): 1.3.0 with the shipped toml plus logging and the sync905/ keys (out/console_runs/card_newest/transformers.toml),
+sync905/deko3d_glsl.bin the 448-shader package (the native one, made by tools/switch_shaders.ps1).
+
+**The installer** (transformers-nx-installer):
+- py/ and release/shader_common.h from this tree (tools/sync_from_base.py --base transformers-nx: deko3d_glsl_opt.py and
+  shader_common.h changed); wasm/renut_hlsl and wasm/uam rebuilt from this tree (EMSDK E:/tools/emsdk; uam with the
+  VS 2022 Build Tools CMake in a fresh build folder). lib/variants.js CACHE_TAG uam110-sw8-bnx7, as the NRO's.
+- The pipeline list: the 1.2.0 release's (591 records), the card's sync905/pipeline_list.bin (1,997, copied by the
+  user: every map played on the console) and emu_v130b's (849), merged by tools/pipeline_list_merge.py: 2,005 records.
+- tools/make_release.py --version 1.3.0 with the records, that list, the shipped toml and the title update. **First
+  try: 34 variants compiled at run time** in Ryujinx (1.1.0's page test: 0). Every one set constants 1430 + location
+  (pgr3_gpu_raw_vertex_inputs, on since the base's ports 767-905), which tools/deko3d_variant_cache.py writes only for
+  the lists named with `--raw-inputs`. Again with `--variant-arg=--raw-inputs=<the card's list>` and the emulator's:
+  2,740 stage variants (508 with raw inputs; 102 vertex shaders' layouts known).
+- test/full_node.mjs (the disc image, Title Update 1, the Unlocks Pack, --reference): 61 shaders, 3,183 variants
+  (1.2.0: 1,467), deko3d_glsl.bin 987,048 bytes (new: the translator changed since 1.2.0's), deko3d_shaders.bin;
+  test/check_zip.py OK (1,637 entries, the reference shader files, TRANS.DAT's 7,555 blocks); test/check_release.py OK.
+  The zip deleted.
+- Ryujinx emu_page130 (the page's deko3d_glsl.bin, DKSH cache and pipeline list in page130/, removed after):
+  3,183 variants read, **0 run-time compiles**, 0 errors, 0 draws not drawn, 3 movies closed.
+- README: what 1.3.0 is; players install again (new shader files).
+
+Not done: the user's install from the page, pushes.

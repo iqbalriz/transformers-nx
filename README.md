@@ -3,7 +3,7 @@
 <h1 align=center>transformers-nx</h1>
 
 <p align=center>Transformers: The Game (Xbox 360) on the Nintendo Switch, as homebrew.<br>
-Version 1.0.0 by Iqbalriz.</p>
+Version 1.3.0 by Iqbalriz.</p>
 
 ## Install
 
@@ -35,7 +35,11 @@ alone is on the [releases page](https://github.com/iqbalriz/transformers-nx/rele
 - Smaller on the SD card: the movies as H.265 (played by the Switch's video hardware) when the installer re-encodes
   them, and the game's files LZ4-packed. Without the re-encode, the original movies play exactly as the game's own
   decoder shows them.
-- Built with PGO and LTO, trained on a console play session, with 162 hot functions as machine copies; logging off.
+- Built with PGO and LTO, trained on a console play session; the game's code recompiled with the ultimate base's
+  optimisations (machine copies of the hot functions, checked exact on the PC) and this game's own memory prefetch and
+  run-ahead rules; logging off.
+- The shaders the game builds while it plays (the later maps, the Decepticon campaign) are carried in the NRO, so every
+  map is drawn whole.
 
 ## Building
 
