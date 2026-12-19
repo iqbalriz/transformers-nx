@@ -2276,3 +2276,12 @@ Not done: the user's install from the page, pushes.
   again (496 rows), tools/switch_shaders.ps1 (496 compiled, 0 failed), renut_release_shaders.py (435 in the NRO),
   E:\trpgo\use948 rebuilt with PGO 7 (0 failed, every function in the profile): 71,276,796 bytes, sha256 357631fb...,
   now E:\trpgo\use948_v130\renut_1.3.0.nro (the 448-shader one kept in prev448/). The installer's 1.3.0 again with it.
+- The user's install from the page, then the new NRO uploaded (357631fb, hash matched) and a session: no shader_capture/
+  folder (no shader missing; capture does not need the log, which the release toml has off); the DKSH cache's index
+  3,183 to 3,222 records (39 variants compiled in play); pipeline_list.bin 2,846,076 to 3,310,138 bytes, copied by
+  the user (E:\trpgo\pipeline_list_card_1219b.bin, bcd4436c, matched the card): 2,361 records, 356 not in the release's.
+- The installer's 1.3.0 again with that list (merged: 2,361 records) and --raw-inputs from it too: variants.txt 2,740 to
+  2,792; test/full_node.mjs 3,283 variants; test/check_zip.py and test/check_release.py OK; Ryujinx emu_page130 with
+  the page's files: 0 errors, 0 draws not drawn, 0 shaders missing, 2 variants compiled, both during the start's
+  prebuild of the list (stage 4, constants 950-953 32768: a pixel shader's variant the export does not predict for 2 of
+  the new pipelines), compiled once and then in the cache.
