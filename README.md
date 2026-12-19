@@ -38,8 +38,9 @@ alone is on the [releases page](https://github.com/iqbalriz/transformers-nx/rele
 - Built with PGO and LTO, trained on a console play session; the game's code recompiled with the ultimate base's
   optimisations (machine copies of the hot functions, checked exact on the PC) and this game's own memory prefetch and
   run-ahead rules; logging off.
-- The shaders the game builds while it plays (the later maps, the Decepticon campaign) are carried in the NRO, so every
-  map is drawn whole.
+- Every shader in the game's own shader archive (`TRANS.DAT`'s `shaders.pak`, unpacked by
+  `tools/transformers_trans_dat.py`) is carried in the NRO, with those the game compiles itself that play has met, so
+  the later maps are drawn whole too.
 
 ## Building
 

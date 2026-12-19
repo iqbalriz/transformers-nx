@@ -84,3 +84,6 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-19 night: 1.3.0. Missing shaders on later maps found (the Decepticon map's black ground): 181 captured on
   the console in two rounds, 387 run-time shaders in the NRO; the release NRO rebuilt with PGO 7 (63ffdc4c). Installer:
   py/wasm from this tree, a merged pipeline list, variants with --raw-inputs (0 run-time compiles in Ryujinx).
+- 2026-12-19 late: TRANS.DAT decoded (tools/transformers_trans_dat.py: index, names, LZ2K = ar002 DICBIT 13). Only
+  shaders/shaders.pak holds shaders: 420, with the image's 61 481; 433 were already in the build, 48 never captured.
+  Added: 496 shaders, 435 in the NRO (357631fb); the installer's 1.3.0 remade.

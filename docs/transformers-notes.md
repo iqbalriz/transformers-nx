@@ -2247,3 +2247,32 @@ sync905/deko3d_glsl.bin the 448-shader package (the native one, made by tools/sw
 - README: what 1.3.0 is; players install again (new shader files).
 
 Not done: the user's install from the page, pushes.
+
+**TRANS.DAT unpacked, and the shaders the game keeps in it** (2026-12-19, the user: "Look into TRANS.DAT", then "Add as
+1.3.0"; after the user's install from the page worked). The question: could a map nobody had played still lack a shader?
+- The game image holds the HLSL source of Traveller's Tales' shader builder (NU2; 140,625 bytes at 0x826D9318: 189
+  `#pragma nu2_declare` and 516 `nu2_use` fragments, joined per material by the game's code and compiled with the
+  linked D3DX9; the `D:\SHADERS\0X...` opens are that compiler's developer cache). The image also names
+  `shaders\shaders.pak`.
+- TRANS.DAT's layout and LZ2K, now in tools/transformers_trans_dat.py (list, extract): the index at the first word
+  negated and shifted left 8 (0x76059D00); per file {offset >> 8, stored size, size, type}; name records {i16 a, i16 b,
+  u32 name}: a > 0 a folder whose last child is record a, a <= 0 file number -a, b the previous sibling. LZ2K chunks
+  ("LZ2K", unpacked size, packed size) are Okumura's ar002 (LHA -lh5-) with DICBIT 13 (NP 14, PBIT 4), or stored as
+  they are when the packed size equals the unpacked one. The first try took every chunk as packed: 12 level files
+  failed on their stored chunks. A C++ copy of the decoder (in the session's scratch folder, not kept) unpacked all
+  134 compressed files (1.21 to 2.15 GB) in 19 s, every one to the index's size; shaders.pak the same bytes as the
+  Python tool's.
+- The scan (tools/transformers_shader_scan.py) over all 134 unpacked files and the image: **only shaders/shaders.pak
+  (1,118,780 bytes unpacked) holds shaders: 420 containers**, with default.xex's 61 481 in all (151 vertex, 330
+  pixel). The stored files had none (2026-12-09's scan). **433 of the 448 in out/renut_shader_dump are among them**:
+  the shaders "made at run time" that each new map brought (the PC's 177, the Unlocks Pack's 29, the console's 181)
+  were mostly shaders.pak's, loaded when a map first needs them. 48 were never captured (10 vertex, 38 pixel): the maps
+  and modes nobody had played.
+- 15 of the dump are in neither: the shader builder's (4 of the PC's 177, 6 of the Unlocks Pack's, 5 of the
+  console's). The Unlocks Pack (dlc/Unlock.bonus.content) is one unlock file, so its 6 are the builder's too. More
+  such may come from materials nobody has drawn; finding them all up front would mean running the game's material
+  system for every material: not done. They are captured as before.
+- Added: the 48 to out/renut_shader_dump (448 to 496) and a fourth nro_shaders list in the records; the PC table made
+  again (496 rows), tools/switch_shaders.ps1 (496 compiled, 0 failed), renut_release_shaders.py (435 in the NRO),
+  E:\trpgo\use948 rebuilt with PGO 7 (0 failed, every function in the profile): 71,276,796 bytes, sha256 357631fb...,
+  now E:\trpgo\use948_v130\renut_1.3.0.nro (the 448-shader one kept in prev448/). The installer's 1.3.0 again with it.
