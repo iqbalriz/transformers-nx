@@ -62,10 +62,9 @@ REXCVAR_DEFINE_STRING(menu_color, "Green", "UI",
 REXCVAR_DEFINE_BOOL(menu_shared_fonts, true, "UI",
                     "The game menu takes the console's shared fonts (System, and the CJK / Cyrillic glyphs merged into "
                     "the others). false: its own fonts only (an emulator without the system archives)");
-REXCVAR_DEFINE_STRING(menu_font, "GameHan", "UI",
-                      "The game menu's font: GameHan (the embedded 16 px Hei Chinese UI font), System (the console's "
-                      "own), Pixel (the debug overlay's ProggyTiny), Roboto, Karla or Cousine. The menu changes it "
-                      "at once (the ImGui drawer's RequestFontRebuild)");
+REXCVAR_DEFINE_STRING(menu_font, "System", "UI",
+                      "The game menu's font: System (the console's own), Pixel (the debug overlay's ProggyTiny), "
+                      "Roboto, Karla or Cousine. The menu changes it at once (the ImGui drawer's RequestFontRebuild)");
 // Port 180 (the user, 2026-11-18: the black background's opacity as an option, in the toml and in the menu under the
 // font and the colour): the window's black, read at every frame.
 REXCVAR_DEFINE_INT32(menu_background_opacity, 80, "UI",
@@ -745,8 +744,8 @@ std::vector<Setting> MakeSettings(const std::string& file) {
         x.key == "msaa_level" || x.key == "msaa_level_handheld" || x.key == "msaa_level_docked")
       x.apply_on_close = true;
   add(T_MENUFONT, "menu_font", false,
-      {Q("GameHan Hei", "GameHan"), Q(Tr(C_SYSTEM), "System"), Q(Tr(C_PIXEL), "Pixel"), Q("Roboto", "Roboto"),
-       Q("Karla", "Karla"), Q("Cousine", "Cousine")},
+      {Q(Tr(C_SYSTEM), "System"), Q(Tr(C_PIXEL), "Pixel"), Q("Roboto", "Roboto"), Q("Karla", "Karla"),
+       Q("Cousine", "Cousine")},
       0, Tr(H_MENUFONT));
   // Port 180 (the user, 2026-11-18): menu_background_opacity, under the colour and the font; Right: more solid.
   {
@@ -919,6 +918,8 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
     g_cjk_sizes_once = lang >= 8;
   }
   const ImWchar* kRanges = s_ranges.Data;
+  const int lang = RowOfXLanguage(rex::system::EffectiveLanguage());
+  const bool chinese_ui = lang == 10 || lang == 11;
   const std::string& name = REXCVAR_GET(menu_font);
   auto is = [&](const char* n) { return rex::string::compare_case(name.c_str(), n) == 0; };
   ImFontConfig config;
@@ -942,12 +943,15 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
   } else if (is("Cousine")) {
     data = kMenuFontCousine, size = int(sizeof(kMenuFontCousine));
     sizes[0] = 20.0f, sizes[1] = 30.0f, sizes[2] = 17.0f, sizes[3] = 25.0f;
-  } else if (is("GameHan")) {
-    // transformers-nx: the embedded Chinese UI font (16 px Hei cut of LightTouch_nx's GameHan).
-    // It covers Latin and simplified Chinese; the Roboto / system merges below fill punctuation
-    // missing from its cmap and the traditional-Chinese glyphs.
-    data = kMenuFontGameHan, size = int(sizeof(kMenuFontGameHan));
   }
+  // transformers-nx: keep System as the default and do not impose the Chinese face on other
+  // languages.  For Simplified/Traditional Chinese the System choice uses the embedded
+  // GameHan 16 px Hei face; an explicit Roboto/Karla/... choice keeps its primary and gets
+  // GameHan only as a CJK fallback below.  "GameHan" is accepted here for configs saved by
+  // the earlier test build, but it is not a general menu_font choice.
+  const bool embedded_chinese_primary = chinese_ui && (is("System") || is("GameHan"));
+  if (embedded_chinese_primary)
+    data = kMenuFontGameHan, size = int(sizeof(kMenuFontGameHan));
 #if REX_PLATFORM_SWITCH
   const bool shared_fonts = REXCVAR_GET(menu_shared_fonts);  // port 700
   if (shared_fonts)
@@ -966,24 +970,24 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
   }
   void* bytes = const_cast<void*>(data);
   g_size_main[0] = sizes[0], g_size_main[1] = sizes[1], g_size_text[0] = sizes[2], g_size_text[1] = sizes[3];
-  const bool primary_gamehan = is("GameHan");
   // The console's fonts merged in for the glyphs the chosen one lacks (Cyrillic, CJK, the languages' own names): the
   // standard (Latin, Cyrillic, Japanese), Korean, and the two Chinese ones.
   auto add = [&](float px) {
     ImFont* f = atlas->AddFontFromMemoryTTF(bytes, size, px, &config, kRanges);
-    // transformers-nx: any primary font keeps the supplied simplified-Chinese font as its CJK face, so
-    // choosing Roboto/Karla/System/Pixel never loses the translated menu text.  With GameHan primary,
-    // merge Roboto only for characters it lacks (for example the en dash used in the English texts).
+    // transformers-nx: only the Chinese UI gets the embedded CJK face.  With GameHan primary,
+    // merge Roboto for characters it lacks (for example the en dash); with another explicit
+    // Chinese-language font, merge GameHan after it as the CJK fallback.  Other languages keep
+    // their original primary font and shared-font fallbacks untouched.
     ImFontConfig merge = config;
     merge.MergeMode = true;
     merge.FontDataOwnedByAtlas = false;
     merge.PixelSnapH = false;
     merge.OversampleH = 2;
-    if (!primary_gamehan)
-      atlas->AddFontFromMemoryTTF(const_cast<unsigned char*>(kMenuFontGameHan), int(sizeof(kMenuFontGameHan)), px,
-                                  &merge, kRanges);
-    else
+    if (embedded_chinese_primary)
       atlas->AddFontFromMemoryTTF(const_cast<unsigned char*>(kMenuFontRoboto), int(sizeof(kMenuFontRoboto)), px,
+                                  &merge, kRanges);
+    else if (chinese_ui)
+      atlas->AddFontFromMemoryTTF(const_cast<unsigned char*>(kMenuFontGameHan), int(sizeof(kMenuFontGameHan)), px,
                                   &merge, kRanges);
 #if REX_PLATFORM_SWITCH
     for (int type : {0 /* Standard */, 4 /* KO */, 1 /* ChineseSimplified */, 3 /* ChineseTraditional */}) {

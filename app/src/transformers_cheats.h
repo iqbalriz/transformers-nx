@@ -19,11 +19,17 @@ enum Cheat : int {
 // and the player can also set them in transformers.toml.
 bool Active(Cheat cheat);
 
-// The pure arithmetic the generated TU1 code calls at the two instruction-hook sites.
-// damage_bits and target_flag are the values in the original PowerPC registers: target_flag is
-// derived from [player+1580] bit 17; requested_ammo is the r4 argument (1 for a single shot).
-// The 900000.0f encoding is the one the TU0 stub loaded from 0x910234E4.
+// The pure arithmetic the generated TU1 code calls at the instruction-hook sites.
+// damage_bits is the float bits read from the damage argument. target_flag must be read from
+// [target+1580] bit 17 at the hook: r10 held that bit in the TU0 trainer stub, but the TU1
+// recompilation makes guest calls between computing it and the hook, and those overwrite r10.
+// requested_ammo is the r4 argument (1 for a single shot). The 900000.0f encoding is the one
+// the TU0 stub loaded from 0x910234E4.
 inline constexpr std::uint32_t kTrainerDamageBits = 0x495BBA00u;  // 900000.0f
+// The normal nitro increment table holds 0.0.  The TU0 trainer reused the caller's f17 as the
+// replacement addend, but TU1 does not initialize f17 here; add a finite full-scale gain instead.
+// The game clamps nitro at 10.0 (0x41200000) and treats a value at or above it as full.
+inline constexpr float kInfiniteNitroGain = 10.0f;
 std::uint32_t AdjustDamageBits(std::uint32_t damage_bits, std::uint32_t target_flag);
 std::uint32_t AdjustAmmoAfterShot(std::uint32_t remaining, std::uint32_t requested_ammo);
 

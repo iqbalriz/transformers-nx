@@ -10,7 +10,7 @@ REXCVAR_DEFINE_BOOL(transformers_cheat_instant_kill, false, "Transformers/Cheats
 REXCVAR_DEFINE_BOOL(transformers_cheat_infinite_ammo, false, "Transformers/Cheats",
                     "No Reload + Inf Ammo (Xbox 360 trainer): a one-round shot restores the ammo count to 5");
 REXCVAR_DEFINE_BOOL(transformers_cheat_infinite_nitro, false, "Transformers/Cheats",
-                    "Inf Nitro (Xbox 360 trainer): boosts the nitro gain with the trainer's f17 term");
+                    "Inf Nitro (Xbox 360 trainer): adds a full-scale 10.0 nitro gain on each gain tick");
 
 namespace transformers::cheats {
 
@@ -31,8 +31,9 @@ bool Active(Cheat cheat) {
 
 std::uint32_t AdjustDamageBits(std::uint32_t damage_bits, std::uint32_t target_flag) {
   // The X360 stub tested r10: target_flag == 1 is the player and every other target takes the
-  // Instant Kill value.  Keeping this in one place also makes the two damage toggles mutually
-  // exclusive for a single hit, as in Trainer(RETROBYTE).xex.
+  // Instant Kill value.  The generated TU1 hook reads the bit from [target+1580] again because
+  // r10 is caller-saved and no longer holds the flag after the intervening guest calls.
+  // Keeping this in one place also makes the two damage toggles mutually exclusive for a hit.
   if (target_flag == 1 && Active(kDemiGod))
     return 0;  // 0.0f
   if (target_flag != 1 && Active(kInstantKill))
@@ -41,9 +42,11 @@ std::uint32_t AdjustDamageBits(std::uint32_t damage_bits, std::uint32_t target_f
 }
 
 std::uint32_t AdjustAmmoAfterShot(std::uint32_t remaining, std::uint32_t requested_ammo) {
-  // TU0's stub replaced the subf result with 5 for a one-round shot.  Its r22 callback-pointer
-  // sentinel was register allocation specific to TU0; TU1's equivalent guard is the shot size.
-  if (requested_ammo == 1 && Active(kInfiniteAmmo))
+  // TU0's stub replaced the subf result with 5 only on the positive-result path and only for
+  // a one-round shot (r4 == 1).  r11 is zero on the other path, so remaining > 0 preserves
+  // that path here.  The TU0 r22 callback-pointer sentinel is not available in the TU1
+  // recompilation (its function never touches r22); it must not be replaced by a broader test.
+  if (remaining > 0 && requested_ammo == 1 && Active(kInfiniteAmmo))
     return 5;
   return remaining;
 }
