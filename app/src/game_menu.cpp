@@ -62,9 +62,10 @@ REXCVAR_DEFINE_STRING(menu_color, "Green", "UI",
 REXCVAR_DEFINE_BOOL(menu_shared_fonts, true, "UI",
                     "The game menu takes the console's shared fonts (System, and the CJK / Cyrillic glyphs merged into "
                     "the others). false: its own fonts only (an emulator without the system archives)");
-REXCVAR_DEFINE_STRING(menu_font, "System", "UI",
-                      "The game menu's font: System (the console's own), Pixel (the debug overlay's ProggyTiny), "
-                      "Roboto, Karla or Cousine. The menu changes it at once (the ImGui drawer's RequestFontRebuild)");
+REXCVAR_DEFINE_STRING(menu_font, "GameHan", "UI",
+                      "The game menu's font: GameHan (the embedded 16 px Hei Chinese UI font), System (the console's "
+                      "own), Pixel (the debug overlay's ProggyTiny), Roboto, Karla or Cousine. The menu changes it "
+                      "at once (the ImGui drawer's RequestFontRebuild)");
 // Port 180 (the user, 2026-11-18: the black background's opacity as an option, in the toml and in the menu under the
 // font and the colour): the window's black, read at every frame.
 REXCVAR_DEFINE_INT32(menu_background_opacity, 80, "UI",
@@ -376,6 +377,30 @@ Choice Q(std::string label, std::string raw) {  // a string key: quoted in the f
   return {std::move(label), std::move(raw), std::move(toml)};
 }
 std::vector<Choice> OnOff() { return {C("On", "true", "true"), C("Off", "false", "false")}; }
+
+// transformers-nx: the four toggles of Trainer(RETROBYTE).xex, as a submenu of the port's game menu.
+// Their CVars are the live switches read by the recompiled TU1 code (transformers_cheats.cpp).
+std::vector<Setting> MakeCheats() {
+  std::vector<Setting> s;
+  auto add = [&](int label, const char* key, int help, int def) {
+    if (!rex::cvar::GetFlagInfo(key))
+      return;
+    Setting x;
+    x.label = Tr(label);
+    x.key = key;
+    x.restart = false;
+    x.always_in_file = true;
+    x.choices = {C(Tr(C_ON), "true", "true"), C(Tr(C_OFF), "false", "false")};
+    x.default_choice = def;
+    x.help = Tr(help);
+    s.push_back(std::move(x));
+  };
+  add(T_CHEAT_DEMI_GOD, "transformers_cheat_demi_god", H_CHEAT_DEMI_GOD, 1);
+  add(T_CHEAT_INSTANT_KILL, "transformers_cheat_instant_kill", H_CHEAT_INSTANT_KILL, 1);
+  add(T_CHEAT_NO_RELOAD_AMMO, "transformers_cheat_infinite_ammo", H_CHEAT_NO_RELOAD_AMMO, 1);
+  add(T_CHEAT_INF_NITRO, "transformers_cheat_infinite_nitro", H_CHEAT_INF_NITRO, 1);
+  return s;
+}
 
 // Port 540 (pgr3-nx's menu rows, 12 languages): the mode in a split row's label, and the right-stick throttle row.
 struct ModeText {
@@ -720,8 +745,8 @@ std::vector<Setting> MakeSettings(const std::string& file) {
         x.key == "msaa_level" || x.key == "msaa_level_handheld" || x.key == "msaa_level_docked")
       x.apply_on_close = true;
   add(T_MENUFONT, "menu_font", false,
-      {Q(Tr(C_SYSTEM), "System"), Q(Tr(C_PIXEL), "Pixel"), Q("Roboto", "Roboto"), Q("Karla", "Karla"),
-       Q("Cousine", "Cousine")},
+      {Q("GameHan Hei", "GameHan"), Q(Tr(C_SYSTEM), "System"), Q(Tr(C_PIXEL), "Pixel"), Q("Roboto", "Roboto"),
+       Q("Karla", "Karla"), Q("Cousine", "Cousine")},
       0, Tr(H_MENUFONT));
   // Port 180 (the user, 2026-11-18): menu_background_opacity, under the colour and the font; Right: more solid.
   {
@@ -840,7 +865,8 @@ bool Pressed(ImGuiKey a, ImGuiKey b = ImGuiKey_None, ImGuiKey c = ImGuiKey_None,
 std::string TabName(int i) {
   if (i == 0) return Tr(T_TAB_SETTINGS);
   if (i == 1) return Tr(T_TAB_ACHIEVEMENTS);
-  return TrD(T_TAB_CONTROLS, i - 1);
+  if (i == 2) return Tr(T_TAB_CHEATS);
+  return TrD(T_TAB_CONTROLS, i - 2);
 }
 
 }  // namespace
@@ -876,6 +902,12 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
     for (int i = 0; i < kMenuTextCount; ++i)
       if (kMenuTextTable[lang][i])
         builder.AddText(kMenuTextTable[lang][i]);
+    // transformers-nx: keep both Chinese rows in the atlas whatever the system language is now, so
+    // the menu can switch to them when the game's language changes without dropping glyphs.
+    for (int row : {10, 11})
+      for (int i = 0; i < kMenuTextCount; ++i)
+        if (kMenuTextTable[row][i])
+          builder.AddText(kMenuTextTable[row][i]);
     for (const char* n : kMenuLanguageNames)
       builder.AddText(n);
     if (lang == 8)
@@ -910,6 +942,11 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
   } else if (is("Cousine")) {
     data = kMenuFontCousine, size = int(sizeof(kMenuFontCousine));
     sizes[0] = 20.0f, sizes[1] = 30.0f, sizes[2] = 17.0f, sizes[3] = 25.0f;
+  } else if (is("GameHan")) {
+    // transformers-nx: the embedded Chinese UI font (16 px Hei cut of LightTouch_nx's GameHan).
+    // It covers Latin and simplified Chinese; the Roboto / system merges below fill punctuation
+    // missing from its cmap and the traditional-Chinese glyphs.
+    data = kMenuFontGameHan, size = int(sizeof(kMenuFontGameHan));
   }
 #if REX_PLATFORM_SWITCH
   const bool shared_fonts = REXCVAR_GET(menu_shared_fonts);  // port 700
@@ -929,10 +966,25 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
   }
   void* bytes = const_cast<void*>(data);
   g_size_main[0] = sizes[0], g_size_main[1] = sizes[1], g_size_text[0] = sizes[2], g_size_text[1] = sizes[3];
+  const bool primary_gamehan = is("GameHan");
   // The console's fonts merged in for the glyphs the chosen one lacks (Cyrillic, CJK, the languages' own names): the
   // standard (Latin, Cyrillic, Japanese), Korean, and the two Chinese ones.
   auto add = [&](float px) {
     ImFont* f = atlas->AddFontFromMemoryTTF(bytes, size, px, &config, kRanges);
+    // transformers-nx: any primary font keeps the supplied simplified-Chinese font as its CJK face, so
+    // choosing Roboto/Karla/System/Pixel never loses the translated menu text.  With GameHan primary,
+    // merge Roboto only for characters it lacks (for example the en dash used in the English texts).
+    ImFontConfig merge = config;
+    merge.MergeMode = true;
+    merge.FontDataOwnedByAtlas = false;
+    merge.PixelSnapH = false;
+    merge.OversampleH = 2;
+    if (!primary_gamehan)
+      atlas->AddFontFromMemoryTTF(const_cast<unsigned char*>(kMenuFontGameHan), int(sizeof(kMenuFontGameHan)), px,
+                                  &merge, kRanges);
+    else
+      atlas->AddFontFromMemoryTTF(const_cast<unsigned char*>(kMenuFontRoboto), int(sizeof(kMenuFontRoboto)), px,
+                                  &merge, kRanges);
 #if REX_PLATFORM_SWITCH
     for (int type : {0 /* Standard */, 4 /* KO */, 1 /* ChineseSimplified */, 3 /* ChineseTraditional */}) {
       if (!REXCVAR_GET(menu_shared_fonts))  // port 700
@@ -940,11 +992,6 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
       BlurPlFontData shared{};
       if (plGetSharedFontByType(&shared, type) != 0 || !shared.address || !shared.size || shared.address == data)
         continue;
-      ImFontConfig merge = config;
-      merge.MergeMode = true;
-      merge.FontDataOwnedByAtlas = false;
-      merge.PixelSnapH = false;
-      merge.OversampleH = 2;
       atlas->AddFontFromMemoryTTF(shared.address, int(shared.size), px, &merge, kRanges);
     }
 #endif
@@ -1038,6 +1085,7 @@ void GameMenuDialog::Relabel() {
     }
   };
   copy(settings_, MakeSettings(config_path_.filename().string()));
+  copy(cheats_, MakeCheats());
   for (int p = 0; p < 4; ++p)
     copy(controls_[p], MakeControls(p));
 }
@@ -1045,6 +1093,7 @@ void GameMenuDialog::Relabel() {
 void GameMenuDialog::LoadValues() {
   if (!loaded_) {
     settings_ = MakeSettings(config_path_.filename().string());
+    cheats_ = MakeCheats();
     for (int p = 0; p < 4; ++p)
       controls_[p] = MakeControls(p);
   }
@@ -1062,6 +1111,8 @@ void GameMenuDialog::LoadValues() {
       s.running = s.value;
   };
   for (Setting& s : settings_)
+    load(s);
+  for (Setting& s : cheats_)
     load(s);
   for (auto& player : controls_)
     for (Setting& s : player)
@@ -1134,6 +1185,8 @@ void GameMenuDialog::Save() {
   };
   for (Setting& s : settings_)
     collect(s);
+  for (Setting& s : cheats_)
+    collect(s);
   for (auto& player : controls_)
     for (Setting& s : player)
       collect(s);
@@ -1168,6 +1221,8 @@ int GameMenuDialog::RowCount() const {
     rex::system::AchievementManager* manager = Achievements();
     return manager ? int(manager->ListAchievements().size()) : 0;
   }
+  if (tab_ == kCheats)
+    return int(cheats_.size());
   return int(controls_[tab_ - kP1].size());
 }
 
@@ -1228,7 +1283,9 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
       }
       row = std::clamp(row, 0, rows - 1);
       if (tab_ != kAchievements) {
-        Setting& s = tab_ == kSettings ? settings_[size_t(row)] : controls_[tab_ - kP1][size_t(row)];
+        Setting& s = tab_ == kSettings   ? settings_[size_t(row)]
+                     : tab_ == kCheats   ? cheats_[size_t(row)]
+                                         : controls_[tab_ - kP1][size_t(row)];
         // Confirm by the layout, as ImGui's own (ApplyEntry): the bottom button with the Xbox layout, else A.
         const ImGuiKey confirm = io.ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceRight : ImGuiKey_GamepadFaceDown;
         if (Pressed(ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft, ImGuiKey_LeftArrow))
@@ -1291,6 +1348,8 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
       DrawSettingsRows(settings_, false, 0);
     else if (tab_ == kAchievements)
       DrawAchievements();
+    else if (tab_ == kCheats)
+      DrawSettingsRows(cheats_, false, 0);
     else
       DrawSettingsRows(controls_[tab_ - kP1], true, tab_ - kP1);
     ImGui::EndChild();
@@ -1569,6 +1628,7 @@ namespace {
 
 // The chosen row's help (and whether it is the four-core warning).
 static const std::string* HelpOf(int tab, const int* rows, const std::vector<GameMenuDialog::Setting>& settings,
+                                 const std::vector<GameMenuDialog::Setting>& cheats,
                                  const std::vector<GameMenuDialog::Setting>* controls, bool* warning) {
   if (warning)
     *warning = false;
@@ -1577,8 +1637,10 @@ static const std::string* HelpOf(int tab, const int* rows, const std::vector<Gam
       *warning = settings[size_t(rows[0])].key == "four_core_mode";
     return &settings[size_t(rows[0])].help;
   }
-  if (tab >= 2 && tab < 6 && rows[tab] < int(controls[tab - 2].size()))
-    return &controls[tab - 2][size_t(rows[tab])].help;
+  if (tab == 2 && rows[2] < int(cheats.size()))
+    return &cheats[size_t(rows[2])].help;
+  if (tab >= 3 && tab < 7 && rows[tab] < int(controls[tab - 3].size()))
+    return &controls[tab - 3][size_t(rows[tab])].help;
   return nullptr;
 }
 
@@ -1595,6 +1657,7 @@ float GameMenuDialog::FooterHeight(float width) const {
         help_h = std::max(help_h, TextSize(s.help.c_str(), width - font * 0.6f).y + g_text_size * 0.3f);
   };
   taller(settings_);
+  taller(cheats_);
   taller(controls_[0]);
   const bool one_line = TextSize(kNote).x + TextSize(kKeysList).x + font * 1.5f <= width;
   return font * 0.55f + help_h + line * (one_line ? 1.0f : 2.0f);
@@ -1612,7 +1675,7 @@ void GameMenuDialog::DrawFooter(float height) {
   const ImVec2 p = ImGui::GetCursorScreenPos();
   dl->AddLine(ImVec2(p.x - 4.0f, p.y + font * 0.2f), ImVec2(p.x + width + 4.0f, p.y + font * 0.2f), U32(kAccentDim), 2.0f);
   bool warning = false;
-  const std::string* help = HelpOf(tab_, row_, settings_, controls_, &warning);
+  const std::string* help = HelpOf(tab_, row_, settings_, cheats_, controls_, &warning);
   if (help && !help->empty())
     dl->AddText(g_text_font, g_text_size, ImVec2(p.x + font * 0.3f, p.y + font * 0.45f),
                 U32(warning ? kWarn : kTextDim), help->c_str(), nullptr, width - font * 0.6f);

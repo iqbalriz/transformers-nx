@@ -238,6 +238,8 @@ def main():
     # memset, and tools/localize_native.py knows the memset's store, not REX_DCBZ128).
     # renut-ultimate (2026-12-09, game-code idea 16): the generated tree's card runs are the very last step (after
     # tools/tail_calls.py, whose tail calls they wrap): out before anything else.
+    # transformers-nx: undo our three TU1 trainer hooks before any analysis or regeneration step sees them.
+    run(tool('transformers_cheats.py'), '--gen', gen, '--restore')
     run(tool('inline_save_rest.py'), '--gen', gen, '--restore')  # transformers-nx (2026-12-17): after fixed_ctx.py, last
     run(tool('fixed_ctx.py'), '--gen', gen, '--restore')  # game-code idea 267: the very last step
     run(tool('stack_vectors.py'), '--gen', gen, '--restore')  # game-code idea 268: the one before it
@@ -589,6 +591,10 @@ def main():
     # base's port 906, which was written against the text fixed_ctx.py leaves), so they are copied in their final text
     # (RENUT_INLINE_SAVE_REST=0: none).
     run(tool('inline_save_rest.py'), '--gen', gen)
+    # transformers-nx: the recompiled TU1 equivalents of Trainer(RETROBYTE).xex's three hooks. This is
+    # the final edit to app/generated, after every compiler/analysis step, so no later pass sees the
+    # injected host calls; the next run's restore above removes it before the analyses.
+    run(tool('transformers_cheats.py'), '--gen', gen)
     config = open(os.path.join(APP, 'renut_config.toml'), encoding='utf-8').read()
     extras = [name for key, name in (('non_volatile_as_local', 'non-volatile locals'), ('non_argument_as_local', 'non-argument locals'),
                                      ('fp_mode_lookahead', 'fp mode lookahead'), ('div_inline', 'CPU rounds 1-3'))
