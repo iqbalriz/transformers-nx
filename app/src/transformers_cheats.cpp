@@ -10,7 +10,7 @@ REXCVAR_DEFINE_BOOL(transformers_cheat_instant_kill, false, "Transformers/Cheats
 REXCVAR_DEFINE_BOOL(transformers_cheat_infinite_ammo, false, "Transformers/Cheats",
                     "No Reload + Inf Ammo (Xbox 360 trainer): a one-round shot restores the ammo count to 5");
 REXCVAR_DEFINE_BOOL(transformers_cheat_infinite_nitro, false, "Transformers/Cheats",
-                    "Inf Nitro (Xbox 360 trainer): adds a full-scale 10.0 nitro gain on each gain tick");
+                    "Inf Nitro (Xbox 360 trainer): keeps the boost-time counter at zero so the nitro bar stays full");
 
 namespace transformers::cheats {
 

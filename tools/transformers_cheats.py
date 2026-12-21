@@ -76,13 +76,13 @@ PATCHES = [
         '\t// fadds f0,f13,f0\n'
         '\tctx.f0.f64 = REX_FADDS(ctx.f13.f64, ctx.f0.f64);\n'
         + mark('nitro',
-               '\t// TU1 0x8210263C: TU0 hook 0x82102624.  The TU0 trainer reused f17, but\n'
-               '\t// TU1 never initializes f17 in this function and it is not a reliable\n'
-               '\t// caller value.  The normal addend is 0.0 and the game clamps nitro to\n'
-               '\t// 10.0, so use that full-scale finite gain per active refill tick.\n'
+               '\t// TU1 0x8210263C: TU0 hook 0x82102624.  [r31+212] is boost time used:\n'
+               '\t// the normal addend at 0x8275403C is the frame time written each frame;\n'
+               '\t// once the sum reaches 5.0 (0x82024D64) the boost ends and the bar empties.\n'
+               '\t// The TU0 trainer reused f17 as the addend, but TU1 does not initialize\n'
+               '\t// f17 here.  Keep the used time at zero so the bar stays full instead.\n'
                '\tif (transformers::cheats::Active(transformers::cheats::kInfiniteNitro)) {\n'
-               '\t\tctx.f0.f64 = REX_FADDS(ctx.f13.f64, '
-               'static_cast<double>(transformers::cheats::kInfiniteNitroGain));\n'
+               '\t\tctx.f0.f64 = 0.0; // [r31+212] = boost time used; keep it at 0 so the bar stays full\n'
                '\t}\n'),
     ),
 ]

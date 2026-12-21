@@ -26,10 +26,6 @@ bool Active(Cheat cheat);
 // requested_ammo is the r4 argument (1 for a single shot). The 900000.0f encoding is the one
 // the TU0 stub loaded from 0x910234E4.
 inline constexpr std::uint32_t kTrainerDamageBits = 0x495BBA00u;  // 900000.0f
-// The normal nitro increment table holds 0.0.  The TU0 trainer reused the caller's f17 as the
-// replacement addend, but TU1 does not initialize f17 here; add a finite full-scale gain instead.
-// The game clamps nitro at 10.0 (0x41200000) and treats a value at or above it as full.
-inline constexpr float kInfiniteNitroGain = 10.0f;
 std::uint32_t AdjustDamageBits(std::uint32_t damage_bits, std::uint32_t target_flag);
 std::uint32_t AdjustAmmoAfterShot(std::uint32_t remaining, std::uint32_t requested_ammo);
 
