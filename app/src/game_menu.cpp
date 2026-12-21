@@ -1073,7 +1073,13 @@ int GameMenuDialog::UiLanguage() const {
   rex::Runtime* runtime = runtime_ ? runtime_() : nullptr;
   if (runtime && runtime->kernel_state()) {
     const auto db = runtime->kernel_state()->title_xdbf();
-    if (db.is_valid())
+    // transformers-nx: the game has no Chinese title strings, so GetExistingLanguage() turns a
+    // requested Simplified/Traditional Chinese language into the title's English default.
+    // The menu has its own complete Chinese rows; keep those rows for an explicit Chinese
+    // language (or a Chinese console with the language key left on System).  Other languages
+    // still follow the language the game itself will show.
+    if (db.is_valid() && lang != uint32_t(rex::system::XLanguage::kSChinese) &&
+        lang != uint32_t(rex::system::XLanguage::kTChinese))
       lang = uint32_t(db.GetExistingLanguage(static_cast<rex::system::XLanguage>(lang)));
   }
   return RowOfXLanguage(lang);
