@@ -93,3 +93,8 @@ One line per step, newest last. Times are local (the PC's clock).
   menu_font kept on System, the OFL text, Chinese kept when the game has none. Infinite Nitro emptied the bar:
   [r31+212] is the boost time used (empty at 5.0 s) and 0x8275403C the frame time; the hook now holds it at 0.
   All four cheats and the Chinese menu checked on the console (7fca05c0). Not in 1.3.0; for the next release.
+- 2026-12-22: 1.4.0 (the cheats and the Chinese menu). draw.cpp back to the base's form: the pull request's move of the
+  card-group declaration shifted every line and pgo_profile_check reported draw.cpp LOST (964 of 1,167 functions);
+  after the revert 0 changed. NRO 879c243d (E:\trpgo\use948_v140\renut_1.4.0.nro, PGO 7 + LTO, release shaders).
+  Installer: the NRO and the version only. test/full_node.mjs (from the unpacked game folder; the ISO had been moved)
+  3,283 variants, the same as the reference; check_zip OK (1,637 entries); check_release OK.
