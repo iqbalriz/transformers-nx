@@ -24,6 +24,14 @@ alone is on the [releases page](https://github.com/iqbalriz/transformers-nx/rele
   `msaa_level = 2` gives it back at a GPU cost).
 - The game menu (hold A+B+X+Y+L+R): language, frame cap, resolution and dynamic resolution for each mode, MSAA and SMAA,
   brightness, crowd density, frame generation, rumble, the button layout, sideways Joy-Cons and the menu's own look.
+  Its **Cheats / 金手指** tab carries the four toggles from the Xbox 360 XYZEngine trainer (Demi God Mode, Instant Kill,
+  No Reload + Inf Ammo, Infinite Nitro), adapted from TU0 to this port's TU1 code. The menu has Simplified and
+  Traditional Chinese text and embeds the GameHan 16 px Hei Chinese UI face for Chinese languages / CJK fallback
+  (`menu_font` still defaults to `System`). Select `简体中文` or `繁體中文` for the menu's language and restart;
+  the menu keeps Chinese even though the game title itself falls back to English. See
+  [docs/transformers-cheats-zh.md](docs/transformers-cheats-zh.md).
+- **Chinese font credit:** [GameHanFont](https://github.com/kiler398/GameHanFont) © 2026 kx, used under the SIL Open
+  Font License 1.1; see [the bundled license](app/resources/GameHanFont-16px-hei.LICENSE.txt).
 - **Crowd density** (100 / 75 / 50 / 25 %, default 100 %: as on the Xbox 360): fewer pedestrians in the open world's
   streets, a little less work for the CPU (40 % gave about 4.5 % more frames on the console).
 - **Frame generation (LSFG)**, off by default: one generated frame between each two real ones, from

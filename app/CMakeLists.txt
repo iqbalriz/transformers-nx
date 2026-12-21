@@ -560,6 +560,7 @@ set(RENUT_SOURCES
     src/build_stamp.cpp  # port 193: the build stamp, the first line of every log (cmake/build_stamp.cmake)
     src/renut_branch_thunks.cpp  # port 688: the `b target` thunks tools/branch_thunks.py lists (nothing without its .inc)
     src/transformers_keys.cpp
+    src/transformers_cheats.cpp  # Xbox 360 XYZEngine trainer toggles, used by the recompiled TU1 code
     src/game_menu.cpp  # blur-nx (2026-11-18): the game menu (A+B+X+Y+L+R on the Switch, F8 on the PC)
     src/gamer_picture.cpp  # pokersmash-nx (2026-11-25): the gamer picture from a Switch user's icon (keys off here)
     src/shader_prep_screen.cpp  # S4ep2-XBLA-nx: the "Preparing shaders" screen (s4ep2_prepare_shaders_list)
@@ -1532,6 +1533,15 @@ foreach(_pair "kMenuFontProggyTiny:ProggyTiny.ttf" "kMenuFontRoboto:Roboto-Mediu
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_blur_menu_fonts_dir}/${_file}")
 endforeach()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/game_menu_fonts/game_menu_fonts.h" "${_blur_menu_fonts_text}")
+# transformers-nx: the Chinese UI font chosen from LightTouch_nx's GameHan fonts.  The 16 px Hei cut has
+# open, even strokes and a compact advance for the menu's 18/22 px text; the five candidates share the
+# same 4532-glyph simplified-Chinese cmap.  Embedded as a static array just like the fonts above.
+set(_transformers_han_font "${CMAKE_CURRENT_SOURCE_DIR}/resources/GameHanFont-16px-hei.ttf")
+file(READ "${_transformers_han_font}" _transformers_han_hex HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _transformers_han_hex "${_transformers_han_hex}")
+file(APPEND "${CMAKE_CURRENT_BINARY_DIR}/game_menu_fonts/game_menu_fonts.h"
+     "alignas(4) static const unsigned char kMenuFontGameHan[] = {${_transformers_han_hex}};\n")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_transformers_han_font}")
 target_include_directories(renut PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/game_menu_fonts")
 
 foreach(_dep imgui xxhash renderdoc)

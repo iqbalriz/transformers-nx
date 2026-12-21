@@ -31,6 +31,9 @@ enum MenuText : int {
   T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL,
   // the user (2026-12-18, "add an option to change mako sharpness in the config"): renut_mako_sharpness
   T_MAKO_SHARP, H_MAKO_SHARP,
+  // transformers-nx: the submenu with the four toggles of the Xbox 360 XYZEngine trainer.
+  T_TAB_CHEATS, T_CHEAT_DEMI_GOD, T_CHEAT_INSTANT_KILL, T_CHEAT_NO_RELOAD_AMMO, T_CHEAT_INF_NITRO,
+  H_CHEAT_DEMI_GOD, H_CHEAT_INSTANT_KILL, H_CHEAT_NO_RELOAD_AMMO, H_CHEAT_INF_NITRO,
   kMenuTextCount
 };
 
@@ -70,7 +73,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "A sideways Joy-Con's stick turned to match the grip.",
         "The buttons that open this menu, held together (+ closes it). Any other set: input_menu_combo in %s.",
         "The colour of this menu.",
-        "The font of this menu: the console's own, the debug overlay's pixel font, or three others.",
+        "The font of this menu: the embedded GameHan Hei font for Chinese, the console's own, the debug overlay's pixel font, or three others.",
         "How solid the black behind this menu is. Lower lets the game show through.",
         "On", "Off", "System", "Pixel",
         "Green", "Yellow", "Red", "Blue", "Purple", "Pink", "Orange", "White", "Rainbow",
@@ -114,6 +117,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // the user (2026-12-18): T_MAKO_SHARP, H_MAKO_SHARP
         "MAKO sharpness",
         "How strongly MAKO sharpens the upscaled 3D image, from 0.0 (none) to 1.0. Used when Upscaling is MAKO; 0.8 by default. Changes at once.",
+        "Cheats",
+        "Demi God Mode",
+        "Instant Kill",
+        "No Reload + Inf Ammo",
+        "Inf Nitro",
+        "The player takes no damage. Other characters still take normal damage.",
+        "Damage dealt to every non-player target becomes 900000. The player's incoming damage is unchanged.",
+        "When a one-round shot would subtract ammo, restore the ammo count to 5 instead of reducing it. Changes at once.",
+        "Boosts the nitro gain while nitro is updated. Changes at once and only affects the player's nitro.",
     },
     {  // French
         "Paramètres", "Succès", "Commandes J%d",
@@ -756,7 +768,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "横握 Joy-Con 的摇杆按握法旋转。",
         "同时按住即可打开此菜单的按键（+ 关闭）。其他组合：%s 中的 input_menu_combo。",
         "此菜单的颜色。",
-        "此菜单的字体：主机字体、调试用像素字体或另外三种。",
+        "此菜单的字体：内置的中文 GameHan 黑体、主机字体、调试用像素字体或另外三种。",
         "此菜单后面黑色背景的不透明度。越低越能透过它看到游戏画面。",
         "开", "关", "系统", "像素",
         "绿色", "黄色", "红色", "蓝色", "紫色", "粉色", "橙色", "白色", "彩虹",
@@ -797,6 +809,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // the user (2026-12-18): T_MAKO_SHARP, H_MAKO_SHARP
         "MAKO 锐度",
         "MAKO 对放大后 3D 画面的锐化强度，0.0（无）到 1.0。在放大方式为 MAKO 时生效；默认 0.8。立即生效。",
+        "金手指",
+        "半神模式",
+        "一击必杀",
+        "无需装弹 + 无限弹药",
+        "无限氮气",
+        "玩家不会受到伤害，其他角色仍会受到正常伤害。",
+        "对非玩家目标造成的伤害变为 900000，通常会一击摧毁敌人；玩家受到的伤害不变。",
+        "每次单发开火需要扣减弹药时，改为将弹药补回到 5，而不是正常扣减。立即生效。",
+        "加速氮气的积累，让玩家几乎可以持续使用氮气加速。立即生效，只影响玩家的氮气。",
     },
     {  // Chinese (Traditional)
         "設定", "成就", "P%d 操作",
@@ -816,7 +837,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "橫握 Joy-Con 的搖桿依握法旋轉。",
         "同時按住即可開啟此選單的按鍵（+ 關閉）。其他組合：%s 中的 input_menu_combo。",
         "此選單的顏色。",
-        "此選單的字型：主機字型、除錯用像素字型或另外三種。",
+        "此選單的字型：內建的中文 GameHan 黑體、主機字型、除錯用像素字型或另外三種。",
         "此選單後面黑色背景的不透明度。越低越能透過它看到遊戲畫面。",
         "開", "關", "系統", "像素",
         "綠色", "黃色", "紅色", "藍色", "紫色", "粉紅色", "橘色", "白色", "彩虹",
@@ -857,6 +878,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // the user (2026-12-18): T_MAKO_SHARP, H_MAKO_SHARP
         "MAKO 銳利度",
         "MAKO 對放大後 3D 畫面的銳化強度，0.0（無）到 1.0。在放大方式為 MAKO 時生效；預設 0.8。立即生效。",
+        "金手指",
+        "半神模式",
+        "一擊必殺",
+        "無需裝彈 + 無限彈藥",
+        "無限氮氣",
+        "玩家不會受到傷害，其他角色仍會受到正常傷害。",
+        "對非玩家目標造成的傷害變為 900000，通常會一擊摧毀敵人；玩家受到的傷害不變。",
+        "每次單發開火需要扣減彈藥時，改為將彈藥補回到 5，而不是正常扣減。立即生效。",
+        "加速氮氣的累積，讓玩家幾乎可以持續使用氮氣加速。立即生效，只影響玩家的氮氣。",
     },
 };
 
