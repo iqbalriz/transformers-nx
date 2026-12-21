@@ -87,3 +87,9 @@ One line per step, newest last. Times are local (the PC's clock).
 - 2026-12-19 late: TRANS.DAT decoded (tools/transformers_trans_dat.py: index, names, LZ2K = ar002 DICBIT 13). Only
   shaders/shaders.pak holds shaders: 420, with the image's 61 481; 433 were already in the build, 48 never captured.
   Added: 496 shaders, 435 in the NRO (357631fb); the installer's 1.3.0 remade.
+- 2026-12-22: pull request #1 (mzy1996) merged: a Cheats tab with the four XYZEngine trainer toggles moved from TU0
+  to TU1 (tools/transformers_cheats.py, run by post_codegen.py) and Simplified / Traditional Chinese menu text with
+  the GameHan font for Chinese only. Review fixes: functions found by name, the damage flag read from [r31+1580],
+  menu_font kept on System, the OFL text, Chinese kept when the game has none. Infinite Nitro emptied the bar:
+  [r31+212] is the boost time used (empty at 5.0 s) and 0x8275403C the frame time; the hook now holds it at 0.
+  All four cheats and the Chinese menu checked on the console (7fca05c0). Not in 1.3.0; for the next release.

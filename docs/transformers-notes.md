@@ -2285,3 +2285,24 @@ Not done: the user's install from the page, pushes.
   the page's files: 0 errors, 0 draws not drawn, 0 shaders missing, 2 variants compiled, both during the start's
   prebuild of the list (stage 4, constants 950-953 32768: a pixel shader's variant the export does not predict for 2 of
   the new pipelines), compiled once and then in the cache.
+
+## The cheats and the Chinese menu from pull request #1 (2026-12-22, merged at 5746b0a5)
+
+mzy1996's pull request adds a Cheats tab to the game menu with four toggles from the Xbox 360 XYZEngine trainer and
+Simplified / Traditional Chinese menu text; docs/transformers-cheats-zh.md is the author's own description.
+
+- The trainer was for TU0. Its three hook sites sit 0x18 bytes later in TU1: damage 0x82131984 in sub_82131690, ammo
+  0x820DC458 in sub_820DC3E0, nitro 0x8210263C in sub_821024F8. tools/transformers_cheats.py finds each function by
+  its DEFINE_REX_FUNC name in any renut_recomp.N.cpp (the split differs between builds) and adds the hook;
+  post_codegen.py removes the hooks first and adds them last, and `--restore` takes them out.
+- Damage: the TU0 stub read the player flag from r10, but in TU1 guest calls run between the flag's rlwinm and the
+  hook and clobber r10, so the hook reads it again: `(REX_LOAD_D_U32(ctx.r31.u32, 1580) >> 17) & 1`.
+- Nitro: [r31+212] is the boost time used. The function compares it with 5.0 (0x82024D64) and empties the bar at
+  5.0 s. The addend at 0x8275403C is 0.0 in the image but is the frame time, written each frame. The TU0 trainer
+  added f17 instead; TU1 never sets f17 here, and the author's first fix (adding 10.0) emptied the bar at once. The
+  hook now sets the sum to 0.0, so the bar stays full (checked on the console).
+- Ammo: a one-round shot that leaves more than 0 sets the count to 5; it also applies to the enemies' weapons (the
+  TU0 stub's r22 guard has no TU1 equivalent).
+- The menu: `menu_font` still defaults to System; the embedded GameHan 16 px Hei face (OFL 1.1, its text beside the
+  font in app/resources) is used only when the language is Chinese. UiLanguage() keeps Chinese even though the game's
+  own language list has none, so the menu shows Chinese while the game stays in English.
