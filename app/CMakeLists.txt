@@ -1806,7 +1806,7 @@ if(REXGLUE_PLATFORM_SWITCH)
     rexglue_switch_add_nro(renut
         NAME "${RENUT_GAME_NAME}"  # port 193: set once, above
         AUTHOR "Iqbalriz"  # transformers-nx: as kanelynch-nx (the user: "change the author nro name to iqbalriz")
-        VERSION "1.3.0"  # transformers-nx: 1.3.0 (2026-12-19), the ultimate base to 14672d47, the run-ahead rules and PGO 7; 1.2.0 (2026-12-11), LSFG frame generation and PGO 5; 1.1.1 crowd density and PGO 4; 1.1.0 the base's ports 554-662 and PGO 3; 1.0.0 the first release
+        VERSION "1.4.0"  # transformers-nx: 1.4.0 (2026-12-22), the cheats and the Chinese menu (pull request #1); 1.3.0 (2026-12-19), the ultimate base to 14672d47, the run-ahead rules and PGO 7; 1.2.0 (2026-12-11), LSFG frame generation and PGO 5; 1.1.1 crowd density and PGO 4; 1.1.0 the base's ports 554-662 and PGO 3; 1.0.0 the first release
         ${RENUT_ICON_ARG})
 endif()
 

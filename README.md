@@ -3,7 +3,7 @@
 <h1 align=center>transformers-nx</h1>
 
 <p align=center>Transformers: The Game (Xbox 360) on the Nintendo Switch, as homebrew.<br>
-Version 1.3.0 by Iqbalriz.</p>
+Version 1.4.0 by Iqbalriz.</p>
 
 ## Install
 
